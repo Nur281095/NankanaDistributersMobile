@@ -19,9 +19,27 @@ abstract final class AppColors {
 
   // Surfaces
   static const Color pageBackground = Color(0xFFF6F7F5);
+  /// Slightly cooler page bg used on auth/bootstrap screens (#F7FAFB).
+  static const Color pageBackgroundCool = Color(0xFFF7FAFB);
   static const Color surface = Colors.white;
   static const Color surfaceTint = Color(0xFFEFFCF9);
   static const Color surfaceMuted = Color(0xFFE6EAE8);
+  static const Color surfaceReadonly = Color(0xFFF1F4F5);
+
+  // Splash
+  static const Color splashBackground = brandPrimary;
+  static const Color splashSubtitle = Color(0xFF8FD3CA);
+  static const Color splashGlow = Color(0xFF216961);
+
+  // Auth CTAs / forms
+  static const Color accentOrangeAlt = Color(0xFFFCAA46);
+  static const Color textOnOrange = Color(0xFF6D4100);
+  static const Color textInk = Color(0xFF181C1D);
+
+  // Error banner (login invalid credentials)
+  static const Color errorBannerBg = Color(0xFFFFDAD6);
+  static const Color errorBannerBorder = Color(0xFFFFB4AB);
+  static const Color errorBannerTitle = Color(0xFF93000A);
 
   // Borders
   static const Color borderDefault = Color(0xFFBEC9C6);

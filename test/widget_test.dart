@@ -1,19 +1,19 @@
-// Basic smoke test verifying the app boots and renders the Phase 0
-// component library preview screen without throwing.
-
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:nankana_distributers_mobile/main.dart';
 
 void main() {
-  testWidgets('App boots and shows the component library preview', (WidgetTester tester) async {
+  testWidgets('App boots on splash then reaches welcome', (WidgetTester tester) async {
     await tester.pumpWidget(const NankanaApp());
-    // Avoid pumpAndSettle: the preview screen intentionally includes a
-    // "Processing..." button with an indeterminate CircularProgressIndicator,
-    // which animates forever and would make pumpAndSettle time out.
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
 
-    expect(find.text('Component Library'), findsOneWidget);
-    expect(find.text('Nankana Distributors'), findsOneWidget);
+    expect(find.text('Nankana Distributors'), findsWidgets);
+
+    // Splash auto-advances after ~1.6s.
+    await tester.pump(const Duration(milliseconds: 1700));
+    await tester.pump();
+
+    expect(find.text('Login'), findsOneWidget);
+    expect(find.text('Continue as guest'), findsOneWidget);
   });
 }

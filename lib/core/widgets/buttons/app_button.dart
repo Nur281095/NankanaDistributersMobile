@@ -6,9 +6,22 @@ import '../../theme/app_shadows.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 
-/// Button visual style. Maps to "Section 1: Buttons" in the Figma
-/// component library reference (node 1:2).
-enum AppButtonVariant { primary, secondary, ghost, destructive }
+/// Button visual style.
+///
+/// Phase 0 library: [primary], [secondary], [ghost], [destructive].
+/// Phase 1 auth: [brandFilled] (dark teal fill, white text — Forgot/Reset/
+/// Session Expired), [primaryPill]/[secondaryPill]/[ghostPill] for Welcome
+/// & Offline screens that use fully-rounded CTAs.
+enum AppButtonVariant {
+  primary,
+  secondary,
+  ghost,
+  destructive,
+  brandFilled,
+  primaryPill,
+  secondaryPill,
+  ghostPill,
+}
 
 /// A full-width, 48px-tall button matching the design system. Handles the
 /// default / loading / disabled states shown in Figma via [isLoading] and
@@ -21,6 +34,7 @@ class AppButton extends StatelessWidget {
     this.variant = AppButtonVariant.primary,
     this.isLoading = false,
     this.icon,
+    this.trailingIcon,
   });
 
   final String label;
@@ -28,8 +42,17 @@ class AppButton extends StatelessWidget {
   final AppButtonVariant variant;
   final bool isLoading;
   final IconData? icon;
+  final IconData? trailingIcon;
 
   bool get _isDisabled => onPressed == null && !isLoading;
+
+  bool get _isPill =>
+      variant == AppButtonVariant.primaryPill ||
+      variant == AppButtonVariant.secondaryPill ||
+      variant == AppButtonVariant.ghostPill;
+
+  BorderRadius get _radius =>
+      _isPill ? AppRadius.pillRadius : AppRadius.xsRadius;
 
   @override
   Widget build(BuildContext context) {
@@ -43,14 +66,14 @@ class AppButton extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: spec.background,
-            borderRadius: AppRadius.xsRadius,
+            borderRadius: _radius,
             border: spec.border,
             boxShadow: spec.showShadow ? AppShadows.soft : null,
           ),
           child: Material(
             color: Colors.transparent,
             child: InkWell(
-              borderRadius: AppRadius.xsRadius,
+              borderRadius: _radius,
               onTap: _isDisabled || isLoading ? null : onPressed,
               child: Center(
                 child: Row(
@@ -73,6 +96,10 @@ class AppButton extends StatelessWidget {
                       isLoading ? 'Processing...' : label,
                       style: AppTypography.bodySemibold(color: spec.foreground),
                     ),
+                    if (!isLoading && trailingIcon != null) ...[
+                      const SizedBox(width: AppSpacing.xs),
+                      Icon(trailingIcon, size: 14, color: spec.foreground),
+                    ],
                   ],
                 ),
               ),
@@ -84,7 +111,9 @@ class AppButton extends StatelessWidget {
   }
 
   _ButtonStyleSpec _resolveSpec() {
-    if (_isDisabled && variant == AppButtonVariant.primary) {
+    if (_isDisabled &&
+        (variant == AppButtonVariant.primary ||
+            variant == AppButtonVariant.primaryPill)) {
       return const _ButtonStyleSpec(
         background: AppColors.disabledBg,
         foreground: AppColors.textSecondary,
@@ -93,29 +122,37 @@ class AppButton extends StatelessWidget {
 
     switch (variant) {
       case AppButtonVariant.primary:
+      case AppButtonVariant.primaryPill:
         return const _ButtonStyleSpec(
           background: AppColors.accentOrange,
-          foreground: AppColors.textOnAccent,
+          foreground: AppColors.textOnOrange,
           showShadow: true,
         );
       case AppButtonVariant.secondary:
+      case AppButtonVariant.secondaryPill:
         return const _ButtonStyleSpec(
           background: AppColors.surface,
-          foreground: AppColors.brandPrimary,
+          foreground: AppColors.brandDark,
           border: Border.fromBorderSide(
-            BorderSide(color: AppColors.brandPrimary),
+            BorderSide(color: AppColors.brandDark),
           ),
         );
       case AppButtonVariant.ghost:
+      case AppButtonVariant.ghostPill:
         return const _ButtonStyleSpec(
           background: Colors.transparent,
-          foreground: AppColors.brandPrimary,
+          foreground: AppColors.brandDark,
         );
       case AppButtonVariant.destructive:
         return const _ButtonStyleSpec(
-          background: AppColors.surface,
-          foreground: AppColors.danger,
-          border: Border.fromBorderSide(BorderSide(color: AppColors.danger)),
+          background: AppColors.danger,
+          foreground: Colors.white,
+        );
+      case AppButtonVariant.brandFilled:
+        return const _ButtonStyleSpec(
+          background: AppColors.brandDark,
+          foreground: Colors.white,
+          showShadow: true,
         );
     }
   }

@@ -25,7 +25,10 @@ class _ComponentLibraryPreviewScreenState extends State<ComponentLibraryPreviewS
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const AppHomeTopBar(showNotificationDot: true),
+      appBar: AppHomeTopBar(
+        topInset: MediaQuery.paddingOf(context).top,
+        showNotificationDot: true,
+      ),
       floatingActionButton: const WhatsAppFab(),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       bottomNavigationBar: AppBottomNavBar(

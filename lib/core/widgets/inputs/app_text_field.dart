@@ -57,13 +57,18 @@ class AppTextField extends StatelessWidget {
               filled: true,
               fillColor: filled ? AppColors.surfaceMuted : AppColors.surface,
               prefixText: prefixText != null ? '$prefixText  ' : null,
-              prefixStyle: AppTypography.bodyRegular(color: AppColors.textSecondary),
+              prefixStyle:
+                  AppTypography.bodyRegular(color: AppColors.textSecondary),
               prefixIcon: leadingIcon != null
                   ? Icon(leadingIcon, size: 15, color: AppColors.textSecondary)
                   : null,
               suffixIcon: trailingIcon != null
                   ? IconButton(
-                      icon: Icon(trailingIcon, size: 18, color: AppColors.textSecondary),
+                      icon: Icon(
+                        trailingIcon,
+                        size: 18,
+                        color: AppColors.textSecondary,
+                      ),
                       onPressed: onTrailingIconTap,
                     )
                   : null,
@@ -72,6 +77,21 @@ class AppTextField extends StatelessWidget {
                 borderSide: BorderSide(
                   color: filled ? Colors.transparent : AppColors.borderDefault,
                 ),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: AppRadius.smRadius,
+                borderSide: const BorderSide(
+                  color: AppColors.brandPrimary,
+                  width: 1.5,
+                ),
+              ),
+              errorBorder: OutlineInputBorder(
+                borderRadius: AppRadius.smRadius,
+                borderSide: const BorderSide(color: AppColors.danger),
+              ),
+              focusedErrorBorder: OutlineInputBorder(
+                borderRadius: AppRadius.smRadius,
+                borderSide: const BorderSide(color: AppColors.danger, width: 1.5),
               ),
             ),
           ),

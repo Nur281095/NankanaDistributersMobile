@@ -14,7 +14,8 @@ class AppBottomNavItem {
 }
 
 /// 5-tab bottom navigation bar with an active pill highlight and an
-/// optional badge (used for the cart item count).
+/// optional badge (used for the cart item count). Includes bottom safe-area
+/// padding for the home indicator.
 class AppBottomNavBar extends StatelessWidget {
   const AppBottomNavBar({
     super.key,
@@ -29,20 +30,40 @@ class AppBottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: AppSpacing.bottomNavHeight,
-      decoration: const BoxDecoration(
-        color: AppColors.surfaceTint,
-        border: Border(top: BorderSide(color: AppColors.borderDefault)),
-        boxShadow: AppShadows.soft,
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          for (var i = 0; i < items.length; i++)
-            Expanded(child: _NavTile(item: items[i], active: i == currentIndex, onTap: () => onTap(i))),
-        ],
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+
+    return Material(
+      color: AppColors.pageBackgroundCool,
+      elevation: 0,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          color: AppColors.pageBackgroundCool,
+          border: Border(top: BorderSide(color: AppColors.borderDefault)),
+          boxShadow: AppShadows.soft,
+        ),
+        child: Padding(
+          padding: EdgeInsets.only(
+            left: AppSpacing.md,
+            right: AppSpacing.md,
+            top: AppSpacing.sm,
+            bottom: AppSpacing.sm + bottomInset,
+          ),
+          child: SizedBox(
+            height: AppSpacing.bottomNavHeight - (AppSpacing.sm * 2),
+            child: Row(
+              children: [
+                for (var i = 0; i < items.length; i++)
+                  Expanded(
+                    child: _NavTile(
+                      item: items[i],
+                      active: i == currentIndex,
+                      onTap: () => onTap(i),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -67,7 +88,8 @@ class _NavTile extends StatelessWidget {
         ),
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.max,
           children: [
             Stack(
               clipBehavior: Clip.none,
@@ -91,7 +113,11 @@ class _NavTile extends StatelessWidget {
                         child: Text(
                           '${item.badgeCount}',
                           style: AppTypography.caption(color: Colors.white)
-                              .copyWith(fontSize: 10, fontWeight: FontWeight.w700, height: 1),
+                              .copyWith(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            height: 1,
+                          ),
                         ),
                       ),
                     ),
@@ -101,7 +127,9 @@ class _NavTile extends StatelessWidget {
             const SizedBox(height: 3),
             Text(
               item.label,
-              style: active ? AppTypography.navLabelActive() : AppTypography.navLabel(),
+              style: active
+                  ? AppTypography.navLabelActive()
+                  : AppTypography.navLabel(),
             ),
           ],
         ),
