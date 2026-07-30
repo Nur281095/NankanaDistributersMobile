@@ -1,0 +1,111 @@
+import 'package:flutter/material.dart';
+
+import '../../theme/app_colors.dart';
+import '../../theme/app_shadows.dart';
+import '../../theme/app_spacing.dart';
+import '../../theme/app_typography.dart';
+
+class AppBottomNavItem {
+  const AppBottomNavItem({required this.icon, required this.label, this.badgeCount});
+
+  final IconData icon;
+  final String label;
+  final int? badgeCount;
+}
+
+/// 5-tab bottom navigation bar with an active pill highlight and an
+/// optional badge (used for the cart item count).
+class AppBottomNavBar extends StatelessWidget {
+  const AppBottomNavBar({
+    super.key,
+    required this.items,
+    required this.currentIndex,
+    required this.onTap,
+  });
+
+  final List<AppBottomNavItem> items;
+  final int currentIndex;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: AppSpacing.bottomNavHeight,
+      decoration: const BoxDecoration(
+        color: AppColors.surfaceTint,
+        border: Border(top: BorderSide(color: AppColors.borderDefault)),
+        boxShadow: AppShadows.soft,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          for (var i = 0; i < items.length; i++)
+            Expanded(child: _NavTile(item: items[i], active: i == currentIndex, onTap: () => onTap(i))),
+        ],
+      ),
+    );
+  }
+}
+
+class _NavTile extends StatelessWidget {
+  const _NavTile({required this.item, required this.active, required this.onTap});
+
+  final AppBottomNavItem item;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Container(
+        decoration: BoxDecoration(
+          color: active ? AppColors.radioSelectedBg : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(
+                  item.icon,
+                  size: 20,
+                  color: active ? AppColors.brandDark : AppColors.textSecondary,
+                ),
+                if (item.badgeCount != null && item.badgeCount! > 0)
+                  Positioned(
+                    right: -8,
+                    top: -6,
+                    child: DecoratedBox(
+                      decoration: const BoxDecoration(
+                        color: AppColors.danger,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(2),
+                        child: Text(
+                          '${item.badgeCount}',
+                          style: AppTypography.caption(color: Colors.white)
+                              .copyWith(fontSize: 10, fontWeight: FontWeight.w700, height: 1),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 3),
+            Text(
+              item.label,
+              style: active ? AppTypography.navLabelActive() : AppTypography.navLabel(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
