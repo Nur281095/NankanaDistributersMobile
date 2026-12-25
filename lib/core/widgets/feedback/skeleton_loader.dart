@@ -1,6 +1,6 @@
+import 'package:nankana_distributers_mobile/core/theme/app_palette.dart';
 import 'package:flutter/material.dart';
 
-import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 
@@ -24,7 +24,7 @@ class SkeletonBox extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: AppColors.skeletonBg,
+        color: AppPalette.of(context).skeletonBg,
         borderRadius: borderRadius,
       ),
     );
@@ -41,7 +41,7 @@ class ListItemSkeleton extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        border: Border.all(color: AppColors.borderDefault),
+        border: Border.all(color: AppPalette.of(context).borderDefault),
         borderRadius: AppRadius.smRadius,
       ),
       child: Row(

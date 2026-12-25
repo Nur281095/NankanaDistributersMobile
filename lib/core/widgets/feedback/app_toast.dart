@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/app_colors.dart';
+import '../../theme/app_palette.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_shadows.dart';
 import '../../theme/app_spacing.dart';
@@ -154,7 +154,7 @@ class _AppToastSlideState extends State<_AppToastSlide>
 
   @override
   Widget build(BuildContext context) {
-    final style = _ToastStyle.forVariant(widget.variant);
+    final style = _ToastStyle.forVariant(widget.variant, context);
 
     return Positioned(
       top: widget.topPadding + AppSpacing.sm,
@@ -223,26 +223,26 @@ class _ToastStyle {
   final Color foreground;
   final IconData icon;
 
-  static _ToastStyle forVariant(AppToastVariant variant) {
+  static _ToastStyle forVariant(AppToastVariant variant, BuildContext context) {
     return switch (variant) {
-      AppToastVariant.error => const _ToastStyle(
-          background: AppColors.errorBannerBg,
-          border: AppColors.errorBannerBorder,
-          foreground: AppColors.errorBannerTitle,
-          icon: Icons.error_outline,
-        ),
-      AppToastVariant.success => const _ToastStyle(
-          background: AppColors.alertBannerBg,
-          border: AppColors.alertBannerBorder,
-          foreground: AppColors.success,
-          icon: Icons.check_circle_outline,
-        ),
-      AppToastVariant.warning => const _ToastStyle(
-          background: AppColors.warningBg,
-          border: AppColors.warningBorder,
-          foreground: AppColors.warningText,
-          icon: Icons.warning_amber_outlined,
-        ),
+      AppToastVariant.error => _ToastStyle(
+        background: AppPalette.of(context).errorBannerBg,
+        border: AppPalette.of(context).errorBannerBorder,
+        foreground: AppPalette.of(context).errorBannerTitle,
+        icon: Icons.error_outline,
+      ),
+      AppToastVariant.success => _ToastStyle(
+        background: AppPalette.of(context).alertBannerBg,
+        border: AppPalette.of(context).alertBannerBorder,
+        foreground: AppPalette.of(context).success,
+        icon: Icons.check_circle_outline,
+      ),
+      AppToastVariant.warning => _ToastStyle(
+        background: AppPalette.of(context).warningBg,
+        border: AppPalette.of(context).warningBorder,
+        foreground: AppPalette.of(context).warningText,
+        icon: Icons.warning_amber_outlined,
+      ),
     };
   }
 }

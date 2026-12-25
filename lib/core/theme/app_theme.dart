@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
+import 'app_palette.dart';
 import 'app_radius.dart';
 import 'app_spacing.dart';
 import 'app_typography.dart';
@@ -13,6 +14,7 @@ abstract final class AppTheme {
   static ThemeData get light {
     final base = ThemeData(
       useMaterial3: true,
+      extensions: const [AppPalette.light],
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.brandPrimary,
         primary: AppColors.brandPrimary,
@@ -70,13 +72,39 @@ abstract final class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: AppRadius.smRadius,
-          borderSide: const BorderSide(color: AppColors.brandPrimary, width: 1.5),
+          borderSide: const BorderSide(
+            color: AppColors.brandPrimary,
+            width: 1.5,
+          ),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: AppRadius.smRadius,
           borderSide: const BorderSide(color: AppColors.danger),
         ),
       ),
+    );
+  }
+
+  static ThemeData get dark {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: AppColors.brandPrimary,
+      brightness: Brightness.dark,
+      surface: AppPalette.dark.surface,
+      onSurface: AppPalette.dark.textPrimary,
+    );
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: AppPalette.dark.pageBackgroundCool,
+      fontFamily: AppTypography.fontFamily,
+      extensions: const [AppPalette.dark],
+      appBarTheme: AppBarTheme(
+        backgroundColor: AppPalette.dark.pageBackgroundCool,
+        foregroundColor: AppPalette.dark.textPrimary,
+        surfaceTintColor: Colors.transparent,
+      ),
+      dividerColor: AppPalette.dark.borderLight,
     );
   }
 }

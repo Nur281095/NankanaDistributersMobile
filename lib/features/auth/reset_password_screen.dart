@@ -1,30 +1,40 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_routes.dart';
+import '../../core/network/api_exception.dart';
+import '../../core/network/error_presenter.dart';
 import '../../core/theme/theme.dart';
+import '../../core/utils/phone_validation.dart';
 import '../../core/widgets/buttons/app_button.dart';
 import '../../core/widgets/feedback/app_toast.dart';
 import '../../core/widgets/navigation/app_top_bar.dart';
+import 'data/auth_controller.dart';
 import 'widgets/auth_text_field.dart';
 
 /// Reset Password — Figma `1:1081`.
-class ResetPasswordScreen extends StatefulWidget {
+///
+/// The API field is still `token`. The screen collects the 6-digit OTP sent by email.
+class ResetPasswordScreen extends ConsumerStatefulWidget {
   const ResetPasswordScreen({super.key, this.phone = ''});
 
   final String phone;
 
   @override
-  State<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
+  ConsumerState<ResetPasswordScreen> createState() =>
+      _ResetPasswordScreenState();
 }
 
-class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
+class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   late final TextEditingController _phone;
-  final _code = TextEditingController();
+  final _token = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   bool _obscure = true;
+  bool _submitting = false;
+  bool _resending = false;
 
-  bool _codeHasError = false;
+  bool _tokenHasError = false;
   bool _passwordHasError = false;
   bool _confirmHasError = false;
 
@@ -37,59 +47,118 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   @override
   void dispose() {
     _phone.dispose();
-    _code.dispose();
+    _token.dispose();
     _password.dispose();
     _confirm.dispose();
     super.dispose();
   }
 
   bool _validate() {
-    final codeInvalid = _code.text.trim().length != 6;
-    final password = _password.text;
-    final passwordInvalid = password.isEmpty || password.length < 8;
+    final tokenInvalid = !RegExp(r'^\d{6}$').hasMatch(_token.text.trim());
+    final passwordInvalid = !isValidAppPassword(_password.text);
     final confirmInvalid =
         _confirm.text.isEmpty || _confirm.text != _password.text;
 
     setState(() {
-      _codeHasError = codeInvalid;
+      _tokenHasError = tokenInvalid;
       _passwordHasError = passwordInvalid;
       _confirmHasError = confirmInvalid;
     });
 
-    return !codeInvalid && !passwordInvalid && !confirmInvalid;
+    return !tokenInvalid && !passwordInvalid && !confirmInvalid;
   }
 
   Future<void> _submit() async {
-    if (!_validate()) return;
-
-    // Phase 1 UI-only: simulate invalid OTP API error.
-    if (_code.text.trim() == '000000') {
+    if (_submitting || !_validate()) return;
+    if (!isValidPakistanPhone(_phone.text)) {
       AppToast.error(
         context,
-        title: 'Invalid code',
-        message: 'The verification code you entered is incorrect.',
+        title: 'Invalid phone',
+        message: 'Please go back and enter a valid phone number.',
       );
       return;
     }
 
-    if (!mounted) return;
-    AppToast.success(
-      context,
-      title: 'Password updated',
-      message: 'You can now sign in with your new password.',
-    );
-    await Future<void>.delayed(const Duration(milliseconds: 400));
-    if (!mounted) return;
-    Navigator.of(context).pushNamedAndRemoveUntil(
-      AppRoutes.login,
-      (route) => route.isFirst,
-    );
+    setState(() => _submitting = true);
+    try {
+      final message = await ref
+          .read(authControllerProvider)
+          .resetPassword(
+            phone: _phone.text.trim(),
+            token: _token.text.trim(),
+            password: _password.text,
+            passwordConfirmation: _confirm.text,
+          );
+      if (!mounted) return;
+      AppToast.success(
+        context,
+        title: 'Password updated',
+        message: message ?? 'You can now sign in with your new password.',
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      if (!mounted) return;
+      Navigator.of(
+        context,
+      ).pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
+    } on ValidationException catch (error) {
+      if (!mounted) return;
+      AppToast.error(
+        context,
+        title: 'Reset failed',
+        message: error.displayMessage,
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      AppToast.error(
+        context,
+        title: 'Reset failed',
+        message: presentApiError(error),
+      );
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Future<void> _resend() async {
+    if (_resending || _submitting) return;
+    if (!isValidPakistanPhone(_phone.text)) {
+      AppToast.error(
+        context,
+        title: 'Invalid phone',
+        message: 'Please go back and enter a valid phone number.',
+      );
+      return;
+    }
+
+    setState(() => _resending = true);
+    try {
+      final message = await ref
+          .read(authControllerProvider)
+          .forgotPassword(phone: _phone.text.trim());
+      if (!mounted) return;
+      AppToast.warning(
+        context,
+        title: 'Email OTP resent',
+        message:
+            message ??
+            'If an account exists, a new one-time code (OTP) has been sent to its registered email address.',
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      AppToast.error(
+        context,
+        title: 'Resend failed',
+        message: presentApiError(error),
+      );
+    } finally {
+      if (mounted) setState(() => _resending = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.pageBackground,
+      backgroundColor: AppPalette.of(context).pageBackground,
       appBar: const AppBackTopBar(title: 'Reset Password'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 24, 16, 32),
@@ -97,51 +166,58 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
           Container(
             padding: const EdgeInsets.all(25),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: AppPalette.of(context).surface,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFE0E2E0)),
+              border: Border.all(color: AppPalette.of(context).borderDefault),
               boxShadow: AppShadows.soft,
             ),
             child: Column(
               children: [
-                const Icon(
+                Icon(
                   Icons.lock_clock_outlined,
                   size: 30,
-                  color: AppColors.brandPrimary,
+                  color: AppPalette.of(context).brandPrimary,
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
                   'Create New Password',
-                  style: AppTypography.h4(color: AppColors.textInk),
+                  style: AppTypography.h4(
+                    color: AppPalette.of(context).textInk,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
-                  'Please enter your verification code and\n'
-                  'choose a new secure password.',
-                  style: AppTypography.bodyRegular(),
+                  'Enter the one-time code (OTP) from the email sent to your registered email address '
+                  'and choose a new secure password.',
+                  style: AppTypography.bodyRegular(
+                    color: AppPalette.of(context).textSecondary,
+                  ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 AuthTextField(
-                  label: 'Registered Phone',
+                  label: 'Registered Phone Number',
                   leadingIcon: Icons.phone_android,
                   readOnly: true,
                   controller: _phone,
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 AuthTextField(
-                  label: 'Verification Code',
-                  controller: _code,
-                  hintText: 'Enter 6-digit code',
+                  label: 'One Time Code (OTP)',
+                  controller: _token,
+                  hintText: 'Enter OTP',
                   leadingIcon: Icons.pin_outlined,
                   keyboardType: TextInputType.number,
-                  hasError: _codeHasError,
+                  maxLength: 6,
+                  hasError: _tokenHasError,
+                  helperText:
+                      '6-digit code sent to your registered email address',
                   onChanged: (_) {
-                    if (_codeHasError) setState(() => _codeHasError = false);
+                    if (_tokenHasError) setState(() => _tokenHasError = false);
                   },
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                const Divider(color: Color(0xFFE0E3E4)),
+                Divider(color: AppPalette.of(context).borderDefault),
                 const SizedBox(height: AppSpacing.lg),
                 AuthTextField(
                   label: 'New Password',
@@ -150,6 +226,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   leadingIcon: Icons.lock_outline,
                   obscureText: _obscure,
                   hasError: _passwordHasError,
+                  helperText: 'Minimum 8 characters with letters and numbers',
                   onChanged: (_) {
                     if (_passwordHasError) {
                       setState(() => _passwordHasError = false);
@@ -159,7 +236,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                     icon: Icon(
                       _obscure ? Icons.visibility_off : Icons.visibility,
                       size: 18,
-                      color: AppColors.textSecondary,
+                      color: AppPalette.of(context).textSecondary,
                     ),
                     onPressed: () => setState(() => _obscure = !_obscure),
                   ),
@@ -182,28 +259,25 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 AppButton(
                   label: 'Update password',
                   variant: AppButtonVariant.brandFilled,
-                  onPressed: _submit,
+                  isLoading: _submitting,
+                  onPressed: _submitting ? null : _submit,
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      "Didn't receive the code? ",
-                      style: AppTypography.bodyRegular(),
+                      "Didn't receive the email OTP? ",
+                      style: AppTypography.bodyRegular(
+                        color: AppPalette.of(context).textSecondary,
+                      ),
                     ),
                     GestureDetector(
-                      onTap: () {
-                        AppToast.warning(
-                          context,
-                          title: 'OTP resent',
-                          message: 'A new verification code has been sent.',
-                        );
-                      },
+                      onTap: (_resending || _submitting) ? null : _resend,
                       child: Text(
-                        'Resend',
+                        _resending ? 'Sending…' : 'Resend email',
                         style: AppTypography.bodySemibold(
-                          color: AppColors.brandDark,
+                          color: AppPalette.of(context).brandDark,
                         ),
                       ),
                     ),

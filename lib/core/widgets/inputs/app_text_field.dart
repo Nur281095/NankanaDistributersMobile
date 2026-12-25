@@ -1,6 +1,6 @@
+import 'package:nankana_distributers_mobile/core/theme/app_palette.dart';
 import 'package:flutter/material.dart';
 
-import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
@@ -42,7 +42,12 @@ class AppTextField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: AppTypography.bodySemibold()),
+        Text(
+          label,
+          style: AppTypography.bodySemibold(
+            color: AppPalette.of(context).textPrimary,
+          ),
+        ),
         const SizedBox(height: AppSpacing.xs),
         SizedBox(
           height: AppSpacing.controlHeight,
@@ -51,23 +56,32 @@ class AppTextField extends StatelessWidget {
             obscureText: obscureText,
             keyboardType: keyboardType,
             onChanged: onChanged,
-            style: AppTypography.input(),
+            style: AppTypography.input(
+              color: AppPalette.of(context).textPrimary,
+            ),
             decoration: InputDecoration(
               hintText: hintText,
               filled: true,
-              fillColor: filled ? AppColors.surfaceMuted : AppColors.surface,
+              fillColor: filled
+                  ? AppPalette.of(context).surfaceMuted
+                  : AppPalette.of(context).surface,
               prefixText: prefixText != null ? '$prefixText  ' : null,
-              prefixStyle:
-                  AppTypography.bodyRegular(color: AppColors.textSecondary),
+              prefixStyle: AppTypography.bodyRegular(
+                color: AppPalette.of(context).textSecondary,
+              ),
               prefixIcon: leadingIcon != null
-                  ? Icon(leadingIcon, size: 15, color: AppColors.textSecondary)
+                  ? Icon(
+                      leadingIcon,
+                      size: 15,
+                      color: AppPalette.of(context).textSecondary,
+                    )
                   : null,
               suffixIcon: trailingIcon != null
                   ? IconButton(
                       icon: Icon(
                         trailingIcon,
                         size: 18,
-                        color: AppColors.textSecondary,
+                        color: AppPalette.of(context).textSecondary,
                       ),
                       onPressed: onTrailingIconTap,
                     )
@@ -75,23 +89,28 @@ class AppTextField extends StatelessWidget {
               enabledBorder: OutlineInputBorder(
                 borderRadius: AppRadius.smRadius,
                 borderSide: BorderSide(
-                  color: filled ? Colors.transparent : AppColors.borderDefault,
+                  color: filled
+                      ? Colors.transparent
+                      : AppPalette.of(context).borderDefault,
                 ),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: AppRadius.smRadius,
-                borderSide: const BorderSide(
-                  color: AppColors.brandPrimary,
+                borderSide: BorderSide(
+                  color: AppPalette.of(context).brandPrimary,
                   width: 1.5,
                 ),
               ),
               errorBorder: OutlineInputBorder(
                 borderRadius: AppRadius.smRadius,
-                borderSide: const BorderSide(color: AppColors.danger),
+                borderSide: BorderSide(color: AppPalette.of(context).danger),
               ),
               focusedErrorBorder: OutlineInputBorder(
                 borderRadius: AppRadius.smRadius,
-                borderSide: const BorderSide(color: AppColors.danger, width: 1.5),
+                borderSide: BorderSide(
+                  color: AppPalette.of(context).danger,
+                  width: 1.5,
+                ),
               ),
             ),
           ),

@@ -1,25 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_routes.dart';
+import '../../core/network/error_presenter.dart';
 import '../../core/theme/theme.dart';
-import '../../core/widgets/feedback/app_toast.dart';
-import 'data/catalog_mock_data.dart';
+import '../../core/widgets/buttons/app_button.dart';
+import 'data/catalog_providers.dart';
 import 'models/catalog_models.dart';
 import 'widgets/catalog_loading_skeleton.dart';
 import 'widgets/company_row.dart';
 
 /// Catalog tab root — companies list (Figma `1:1147` + skeleton `4:599`).
-class CatalogTabScreen extends StatefulWidget {
+class CatalogTabScreen extends ConsumerStatefulWidget {
   const CatalogTabScreen({super.key});
 
   @override
-  State<CatalogTabScreen> createState() => CatalogTabScreenState();
+  ConsumerState<CatalogTabScreen> createState() => CatalogTabScreenState();
 }
 
-class CatalogTabScreenState extends State<CatalogTabScreen> {
+class CatalogTabScreenState extends ConsumerState<CatalogTabScreen> {
   bool _loading = true;
   bool _loadingMore = false;
+  String? _error;
   final List<CatalogCompany> _companies = [];
+  int _page = 1;
+  bool _hasMore = true;
 
   @override
   void initState() {
@@ -28,50 +33,86 @@ class CatalogTabScreenState extends State<CatalogTabScreen> {
   }
 
   Future<void> _loadInitial() async {
-    setState(() => _loading = true);
-    await Future<void>.delayed(const Duration(milliseconds: 900));
-    if (!mounted) return;
     setState(() {
-      _companies
-        ..clear()
-        ..addAll(CatalogMockData.companies);
-      _loading = false;
+      _loading = true;
+      _error = null;
+      _page = 1;
+      _hasMore = true;
     });
+
+    try {
+      final page = await ref.read(catalogApiProvider).fetchCompanies(page: 1);
+      if (!mounted) return;
+      setState(() {
+        _companies
+          ..clear()
+          ..addAll(page.items);
+        _hasMore = page.hasMorePages;
+        _page = page.meta.currentPage;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = presentApiError(error);
+        _companies.clear();
+      });
+    }
   }
 
   Future<void> _loadMore() async {
-    if (_loadingMore || _loading) return;
+    if (_loadingMore || _loading || !_hasMore || _error != null) return;
     setState(() => _loadingMore = true);
-    await Future<void>.delayed(const Duration(milliseconds: 800));
-    if (!mounted) return;
-    setState(() => _loadingMore = false);
-    AppToast.success(
-      context,
-      title: 'End of list',
-      message: 'All suppliers loaded (mock).',
-    );
-  }
 
-  void previewLoading() {
-    setState(() {
-      _loading = true;
-      _companies.clear();
-    });
-    Future<void>.delayed(const Duration(milliseconds: 900), () {
+    try {
+      final nextPage = _page + 1;
+      final page = await ref
+          .read(catalogApiProvider)
+          .fetchCompanies(page: nextPage);
       if (!mounted) return;
       setState(() {
-        _companies.addAll(CatalogMockData.companies);
-        _loading = false;
+        _companies.addAll(page.items);
+        _hasMore = page.hasMorePages;
+        _page = page.meta.currentPage;
+        _loadingMore = false;
       });
-    });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loadingMore = false);
+    }
+  }
+
+  /// Test / preview helper — re-enters loading then reloads.
+  void previewLoading() {
+    _loadInitial();
   }
 
   @override
   Widget build(BuildContext context) {
     if (_loading) return const CatalogLoadingSkeleton();
 
+    if (_error != null) {
+      return _CatalogErrorState(message: _error!, onRetry: _loadInitial);
+    }
+
+    if (_companies.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Text(
+            'No suppliers available yet.',
+            textAlign: TextAlign.center,
+            style: AppTypography.bodyRegular(
+              color: AppPalette.of(context).textSecondary,
+            ),
+          ),
+        ),
+      );
+    }
+
     return RefreshIndicator(
-      color: AppColors.brandPrimary,
+      color: AppPalette.of(context).brandPrimary,
       onRefresh: _loadInitial,
       child: NotificationListener<ScrollNotification>(
         onNotification: (n) {
@@ -89,16 +130,17 @@ class CatalogTabScreenState extends State<CatalogTabScreen> {
           ),
           children: [
             Text(
-              'Partner Brands',
-              style: AppTypography.h4(color: AppColors.textInk).copyWith(
-                fontSize: 20,
-                height: 28 / 20,
-              ),
+              'Partner Companies',
+              style: AppTypography.h4(
+                color: AppPalette.of(context).textInk,
+              ).copyWith(fontSize: 20, height: 28 / 20),
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
               'Browse our certified wholesale distributors.',
-              style: AppTypography.bodyRegular(),
+              style: AppTypography.bodyRegular(
+                color: AppPalette.of(context).textSecondary,
+              ),
             ),
             const SizedBox(height: AppSpacing.xl),
             for (var i = 0; i < _companies.length; i++) ...[
@@ -116,24 +158,58 @@ class CatalogTabScreenState extends State<CatalogTabScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const SizedBox(
+                  SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: AppColors.textTertiary,
+                      color: AppPalette.of(context).textTertiary,
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
-                  Text(
-                    'Loading more suppliers...',
-                    style: AppTypography.bodySemibold(
-                      color: AppColors.textTertiary,
-                    ).copyWith(letterSpacing: 0.28),
+                  Flexible(
+                    child: Text(
+                      'Loading more suppliers...',
+                      style: AppTypography.bodySemibold(
+                        color: AppPalette.of(context).textTertiary,
+                      ).copyWith(letterSpacing: 0.28),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ],
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CatalogErrorState extends StatelessWidget {
+  const _CatalogErrorState({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: AppTypography.bodyRegular(
+                color: AppPalette.of(context).textSecondary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            AppButton(label: 'Retry', onPressed: onRetry),
           ],
         ),
       ),

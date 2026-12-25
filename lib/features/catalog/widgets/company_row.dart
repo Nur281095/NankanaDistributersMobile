@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/theme.dart';
+import '../../../core/widgets/media/app_image.dart';
 import '../models/catalog_models.dart';
 
 /// Company list row — logo, name, subtitle, chevron (Figma `1:1147`).
@@ -13,16 +14,16 @@ class CompanyRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.surface,
+      color: AppPalette.of(context).surface,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Ink(
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: AppPalette.of(context).surface,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.borderDefault),
+            border: Border.all(color: AppPalette.of(context).borderDefault),
             boxShadow: const [
               BoxShadow(
                 color: Color(0x0D000000),
@@ -39,17 +40,21 @@ class CompanyRow extends StatelessWidget {
                   width: 64,
                   height: 64,
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceReadonly,
+                    color: AppPalette.of(context).surfaceReadonly,
                     borderRadius: AppRadius.smRadius,
-                    border: Border.all(color: AppColors.borderDefault),
+                    border: Border.all(
+                      color: AppPalette.of(context).borderDefault,
+                    ),
                   ),
-                  padding: const EdgeInsets.all(8),
-                  child: Image.asset(
+                  clipBehavior: Clip.antiAlias,
+                  child: AppImage(
                     company.logoAsset,
-                    fit: BoxFit.contain,
-                    errorBuilder: (context, error, stackTrace) => const Icon(
+                    fit: BoxFit.cover,
+                    width: 64,
+                    height: 64,
+                    placeholder: Icon(
                       Icons.business,
-                      color: AppColors.textTertiary,
+                      color: AppPalette.of(context).textTertiary,
                     ),
                   ),
                 ),
@@ -60,20 +65,24 @@ class CompanyRow extends StatelessWidget {
                     children: [
                       Text(
                         company.name,
-                        style: AppTypography.h4(color: AppColors.textInk),
+                        style: AppTypography.h4(
+                          color: AppPalette.of(context).textInk,
+                        ),
                       ),
                       Text(
                         company.subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTypography.bodyRegular(),
+                        style: AppTypography.bodyRegular(
+                          color: AppPalette.of(context).textSecondary,
+                        ),
                       ),
                     ],
                   ),
                 ),
-                const Icon(
+                Icon(
                   Icons.chevron_right,
-                  color: AppColors.textTertiary,
+                  color: AppPalette.of(context).textTertiary,
                   size: 22,
                 ),
               ],

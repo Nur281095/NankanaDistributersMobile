@@ -9,30 +9,27 @@ abstract final class HomeMockData {
   static const categoryPantry = 'assets/images/home/category_pantry.jpg';
 
   static List<HomeSection> populatedSections() => [
-        const HomeSection(
-          type: HomeSectionType.slider,
-          slides: [
-            HomeSlide(imageAsset: hero),
-            HomeSlide(imageAsset: hero),
-            HomeSlide(imageAsset: hero),
-          ],
-        ),
-        HomeSection(
-          type: HomeSectionType.productCollection,
-          title: 'Top Brands',
-          seeAllLabel: 'See all',
-          products: topBrands,
-        ),
-        const HomeSection(
-          type: HomeSectionType.banner,
-          bannerAsset: promo,
-        ),
-        HomeSection(
-          type: HomeSectionType.productCollection,
-          title: 'New Arrivals',
-          products: newArrivals,
-        ),
-      ];
+    const HomeSection(
+      type: HomeSectionType.slider,
+      slides: [
+        HomeSlide(imageAsset: hero),
+        HomeSlide(imageAsset: hero),
+        HomeSlide(imageAsset: hero),
+      ],
+    ),
+    HomeSection(
+      type: HomeSectionType.productCollection,
+      title: 'Top Brands',
+      seeAllLabel: 'See all',
+      products: topBrands,
+    ),
+    const HomeSection(type: HomeSectionType.banner, bannerAsset: promo),
+    HomeSection(
+      type: HomeSectionType.productCollection,
+      title: 'New Arrivals',
+      products: newArrivals,
+    ),
+  ];
 
   static const topBrands = [
     HomeProduct(
@@ -49,9 +46,12 @@ abstract final class HomeMockData {
       id: '2',
       brand: 'PepsiCo',
       name: 'Pepsi Cola Regular PET',
-      unit: '1.5L x 6',
-      priceLabel: 'Rs 1,020',
+      unit: '1.5L',
+      priceLabel: 'Rs 170',
       imageAsset: 'assets/images/home/product_pepsi.jpg',
+      stockQuantity: 23,
+      itemsPerCarton: 6,
+      packLabel: 'Carton',
     ),
     HomeProduct(
       id: '1b',
@@ -102,9 +102,12 @@ abstract final class HomeMockData {
       id: '4c',
       brand: 'PepsiCo',
       name: 'Pepsi Cola Regular PET',
-      unit: '1.5L x 6',
-      priceLabel: 'Rs 1,020',
+      unit: '1.5L',
+      priceLabel: 'Rs 170',
       imageAsset: 'assets/images/home/product_pepsi.jpg',
+      stockQuantity: 23,
+      itemsPerCarton: 6,
+      packLabel: 'Carton',
     ),
   ];
 
@@ -113,36 +116,37 @@ abstract final class HomeMockData {
       title: 'Snacks & Confectionery',
       imageAsset: categorySnacks,
     ),
-    HomeCategoryTile(
-      title: 'Pantry Staples',
-      imageAsset: categoryPantry,
-    ),
+    HomeCategoryTile(title: 'Pantry Staples', imageAsset: categoryPantry),
   ];
 
   static const guestTrending = [
     HomeProduct(
       id: 'g1',
       brand: 'Beverages',
-      name: 'Premium Spring Water 500ml (Case of 24)',
-      unit: 'Case of 24',
+      name: 'Premium Spring Water',
+      unit: '500ml',
       priceLabel: '',
       imageAsset: 'assets/images/home/guest_water.jpg',
       sku: 'BW-1029',
       category: 'Beverages',
       msrpLabel: '\$18.99',
       locked: true,
+      itemsPerCarton: 24,
+      packLabel: 'Case',
     ),
     HomeProduct(
       id: 'g2',
       brand: 'Energy',
-      name: 'Max Energy Drink 250ml (Case of 24)',
-      unit: 'Case of 24',
+      name: 'Max Energy Drink',
+      unit: '250ml',
       priceLabel: '',
       imageAsset: 'assets/images/home/guest_energy.jpg',
       sku: 'ED-4401',
       category: 'Energy',
       msrpLabel: '\$32.50',
       locked: true,
+      itemsPerCarton: 24,
+      packLabel: 'Case',
     ),
   ];
 }

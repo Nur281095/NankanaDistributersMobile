@@ -15,10 +15,8 @@ class HomePlaceholderScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.pageBackground,
-      appBar: AppHomeTopBar(
-        topInset: MediaQuery.paddingOf(context).top,
-      ),
+      backgroundColor: AppPalette.of(context).pageBackground,
+      appBar: AppHomeTopBar(topInset: MediaQuery.paddingOf(context).top),
       bottomNavigationBar: AppBottomNavBar(
         currentIndex: 0,
         onTap: (_) {},
@@ -33,12 +31,17 @@ class HomePlaceholderScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
-          Text('Home (placeholder)', style: AppTypography.h3()),
+          Text(
+            'Home (placeholder)',
+            style: AppTypography.h3(color: AppPalette.of(context).brandDark),
+          ),
           const SizedBox(height: AppSpacing.sm),
           Text(
             'Phase 2 will replace this with the real Home screens. '
             'Use the actions below to review Phase 1 auth edge states.',
-            style: AppTypography.bodyRegular(),
+            style: AppTypography.bodyRegular(
+              color: AppPalette.of(context).textSecondary,
+            ),
           ),
           const SizedBox(height: AppSpacing.xl),
           AppButton(
@@ -57,8 +60,7 @@ class HomePlaceholderScreen extends StatelessWidget {
           AppButton(
             label: 'Simulate offline bootstrap',
             variant: AppButtonVariant.ghost,
-            onPressed: () =>
-                Navigator.of(context).pushNamed(AppRoutes.offline),
+            onPressed: () => Navigator.of(context).pushNamed(AppRoutes.offline),
           ),
           const SizedBox(height: AppSpacing.md),
           AppButton(

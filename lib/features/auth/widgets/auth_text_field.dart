@@ -21,7 +21,11 @@ class AuthTextField extends StatelessWidget {
     this.readOnly = false,
     this.keyboardType,
     this.helperText,
+    this.errorText,
     this.onChanged,
+    this.maxLines = 1,
+    this.minLines,
+    this.maxLength,
   });
 
   final String label;
@@ -35,27 +39,38 @@ class AuthTextField extends StatelessWidget {
   final bool readOnly;
   final TextInputType? keyboardType;
   final String? helperText;
+  final String? errorText;
   final ValueChanged<String>? onChanged;
+
+  /// Number of visible lines. Defaults to 1 (single-line input); pass a
+  /// higher value for multi-line fields such as a street address.
+  final int maxLines;
+  final int? minLines;
+  final int? maxLength;
 
   @override
   Widget build(BuildContext context) {
-    final borderColor =
-        hasError ? AppColors.danger : AppColors.borderDefault;
-    final focusedBorderColor =
-        hasError ? AppColors.danger : AppColors.brandPrimary;
+    final borderColor = hasError
+        ? AppPalette.of(context).danger
+        : AppPalette.of(context).borderDefault;
+    final focusedBorderColor = hasError
+        ? AppPalette.of(context).danger
+        : AppPalette.of(context).brandPrimary;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         RichText(
           text: TextSpan(
-            style: AppTypography.bodySemibold(color: AppColors.textInk),
+            style: AppTypography.bodySemibold(
+              color: AppPalette.of(context).textInk,
+            ),
             children: [
               TextSpan(text: label),
               if (requiredMark)
-                const TextSpan(
+                TextSpan(
                   text: ' *',
-                  style: TextStyle(color: AppColors.danger),
+                  style: TextStyle(color: AppPalette.of(context).danger),
                 ),
             ],
           ),
@@ -67,16 +82,22 @@ class AuthTextField extends StatelessWidget {
           readOnly: readOnly,
           enabled: !readOnly,
           keyboardType: keyboardType,
+          maxLines: obscureText ? 1 : maxLines,
+          minLines: obscureText ? 1 : minLines,
+          maxLength: maxLength,
           onChanged: onChanged,
-          style: AppTypography.input(color: AppColors.textInk),
+          style: AppTypography.input(color: AppPalette.of(context).textInk),
           decoration: InputDecoration(
             hintText: hintText,
+            errorText: hasError ? errorText : null,
             hintStyle: AppTypography.input(
-              color: AppColors.textTertiary.withValues(alpha: 0.7),
+              color: AppPalette.of(context).textTertiary.withValues(alpha: 0.7),
             ),
+            counterText: maxLength == null ? null : '',
             filled: true,
-            fillColor:
-                readOnly ? AppColors.surfaceReadonly : AppColors.surface,
+            fillColor: readOnly
+                ? AppPalette.of(context).surfaceReadonly
+                : AppPalette.of(context).surface,
             isDense: true,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.md,
@@ -86,7 +107,7 @@ class AuthTextField extends StatelessWidget {
                 ? Icon(
                     leadingIcon,
                     size: 18,
-                    color: AppColors.textSecondary,
+                    color: AppPalette.of(context).textSecondary,
                   )
                 : null,
             prefixIconConstraints: const BoxConstraints(minWidth: 44),
@@ -109,11 +130,14 @@ class AuthTextField extends StatelessWidget {
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: AppRadius.smRadius,
-              borderSide: const BorderSide(color: AppColors.danger),
+              borderSide: BorderSide(color: AppPalette.of(context).danger),
             ),
             focusedErrorBorder: OutlineInputBorder(
               borderRadius: AppRadius.smRadius,
-              borderSide: const BorderSide(color: AppColors.danger, width: 1.5),
+              borderSide: BorderSide(
+                color: AppPalette.of(context).danger,
+                width: 1.5,
+              ),
             ),
           ),
         ),
@@ -121,14 +145,19 @@ class AuthTextField extends StatelessWidget {
           const SizedBox(height: AppSpacing.xs),
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.info_outline,
                 size: 13,
-                color: AppColors.textSecondary,
+                color: AppPalette.of(context).textSecondary,
               ),
               const SizedBox(width: AppSpacing.xs),
               Expanded(
-                child: Text(helperText!, style: AppTypography.caption()),
+                child: Text(
+                  helperText!,
+                  style: AppTypography.caption(
+                    color: AppPalette.of(context).textSecondary,
+                  ),
+                ),
               ),
             ],
           ),

@@ -1,3 +1,4 @@
+import 'package:nankana_distributers_mobile/core/theme/app_palette.dart';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_colors.dart';
@@ -27,20 +28,25 @@ class AlertBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: AppColors.alertBannerBg,
-        border: Border.all(color: AppColors.alertBannerBorder),
+        color: AppPalette.of(context).alertBannerBg,
+        border: Border.all(color: AppPalette.of(context).alertBannerBorder),
         borderRadius: AppRadius.smRadius,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: AppColors.brandPrimary),
+          Icon(icon, size: 20, color: AppPalette.of(context).brandPrimary),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(message, style: AppTypography.bodySemibold(color: AppColors.brandPrimary)),
+                Text(
+                  message,
+                  style: AppTypography.bodySemibold(
+                    color: AppPalette.of(context).brandPrimary,
+                  ),
+                ),
                 if (progress != null) ...[
                   const SizedBox(height: AppSpacing.sm),
                   ClipRRect(
@@ -48,8 +54,10 @@ class AlertBanner extends StatelessWidget {
                     child: LinearProgressIndicator(
                       value: progress!.clamp(0, 1),
                       minHeight: 6,
-                      backgroundColor: AppColors.skeletonBg,
-                      valueColor: const AlwaysStoppedAnimation(AppColors.accentOrange),
+                      backgroundColor: AppPalette.of(context).skeletonBg,
+                      valueColor: const AlwaysStoppedAnimation(
+                        AppColors.accentOrange,
+                      ),
                     ),
                   ),
                 ],

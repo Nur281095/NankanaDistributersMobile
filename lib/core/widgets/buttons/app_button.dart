@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_colors.dart';
+import '../../theme/app_palette.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_shadows.dart';
 import '../../theme/app_spacing.dart';
@@ -35,6 +36,7 @@ class AppButton extends StatelessWidget {
     this.isLoading = false,
     this.icon,
     this.trailingIcon,
+    this.borderRadius,
   });
 
   final String label;
@@ -43,6 +45,7 @@ class AppButton extends StatelessWidget {
   final bool isLoading;
   final IconData? icon;
   final IconData? trailingIcon;
+  final BorderRadius? borderRadius;
 
   bool get _isDisabled => onPressed == null && !isLoading;
 
@@ -52,11 +55,11 @@ class AppButton extends StatelessWidget {
       variant == AppButtonVariant.ghostPill;
 
   BorderRadius get _radius =>
-      _isPill ? AppRadius.pillRadius : AppRadius.xsRadius;
+      borderRadius ?? (_isPill ? AppRadius.pillRadius : AppRadius.xsRadius);
 
   @override
   Widget build(BuildContext context) {
-    final _ButtonStyleSpec spec = _resolveSpec();
+    final _ButtonStyleSpec spec = _resolveSpec(context);
 
     return Opacity(
       opacity: _isDisabled ? 0.6 : (isLoading ? 0.9 : 1),
@@ -76,31 +79,43 @@ class AppButton extends StatelessWidget {
               borderRadius: _radius,
               onTap: _isDisabled || isLoading ? null : onPressed,
               child: Center(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (isLoading)
-                      SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: spec.foreground,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (isLoading)
+                        SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: spec.foreground,
+                          ),
+                        )
+                      else if (icon != null)
+                        Icon(icon, size: 16, color: spec.foreground),
+                      if (isLoading || icon != null)
+                        const SizedBox(width: AppSpacing.xs),
+                      Flexible(
+                        child: Text(
+                          isLoading ? 'Processing...' : label,
+                          style: AppTypography.bodySemibold(
+                            color: spec.foreground,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
                         ),
-                      )
-                    else if (icon != null)
-                      Icon(icon, size: 16, color: spec.foreground),
-                    if (isLoading || icon != null)
-                      const SizedBox(width: AppSpacing.xs),
-                    Text(
-                      isLoading ? 'Processing...' : label,
-                      style: AppTypography.bodySemibold(color: spec.foreground),
-                    ),
-                    if (!isLoading && trailingIcon != null) ...[
-                      const SizedBox(width: AppSpacing.xs),
-                      Icon(trailingIcon, size: 14, color: spec.foreground),
+                      ),
+                      if (!isLoading && trailingIcon != null) ...[
+                        const SizedBox(width: AppSpacing.xs),
+                        Icon(trailingIcon, size: 14, color: spec.foreground),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -110,46 +125,46 @@ class AppButton extends StatelessWidget {
     );
   }
 
-  _ButtonStyleSpec _resolveSpec() {
+  _ButtonStyleSpec _resolveSpec(BuildContext context) {
     if (_isDisabled &&
         (variant == AppButtonVariant.primary ||
             variant == AppButtonVariant.primaryPill)) {
-      return const _ButtonStyleSpec(
-        background: AppColors.disabledBg,
-        foreground: AppColors.textSecondary,
+      return _ButtonStyleSpec(
+        background: AppPalette.of(context).disabledBg,
+        foreground: AppPalette.of(context).textSecondary,
       );
     }
 
     switch (variant) {
       case AppButtonVariant.primary:
       case AppButtonVariant.primaryPill:
-        return const _ButtonStyleSpec(
+        return _ButtonStyleSpec(
           background: AppColors.accentOrange,
           foreground: AppColors.textOnOrange,
           showShadow: true,
         );
       case AppButtonVariant.secondary:
       case AppButtonVariant.secondaryPill:
-        return const _ButtonStyleSpec(
-          background: AppColors.surface,
-          foreground: AppColors.brandDark,
+        return _ButtonStyleSpec(
+          background: AppPalette.of(context).surface,
+          foreground: AppPalette.of(context).brandDark,
           border: Border.fromBorderSide(
-            BorderSide(color: AppColors.brandDark),
+            BorderSide(color: AppPalette.of(context).brandDark),
           ),
         );
       case AppButtonVariant.ghost:
       case AppButtonVariant.ghostPill:
-        return const _ButtonStyleSpec(
+        return _ButtonStyleSpec(
           background: Colors.transparent,
-          foreground: AppColors.brandDark,
+          foreground: AppPalette.of(context).brandDark,
         );
       case AppButtonVariant.destructive:
-        return const _ButtonStyleSpec(
+        return _ButtonStyleSpec(
           background: AppColors.danger,
           foreground: Colors.white,
         );
       case AppButtonVariant.brandFilled:
-        return const _ButtonStyleSpec(
+        return _ButtonStyleSpec(
           background: AppColors.brandDark,
           foreground: Colors.white,
           showShadow: true,

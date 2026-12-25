@@ -11,113 +11,144 @@ class SessionExpiredScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.pageBackgroundCool,
+      backgroundColor: AppPalette.of(context).pageBackgroundCool,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-          child: Column(
-            children: [
-              const Spacer(),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.95),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: const Color(0xFFE0E3E4).withValues(alpha: 0.5),
-                  ),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x0D000000),
-                      offset: Offset(0, 4),
-                      blurRadius: 24,
-                      spreadRadius: -4,
-                    ),
-                  ],
-                ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
                 child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Container(
-                      width: 96,
-                      height: 96,
+                      width: double.infinity,
+                      padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE6E9EA),
-                        shape: BoxShape.circle,
-                        boxShadow: [
+                        color: AppPalette.of(context).surface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: AppPalette.of(
+                            context,
+                          ).borderDefault.withValues(alpha: 0.5),
+                        ),
+                        boxShadow: const [
                           BoxShadow(
-                            color: AppColors.accentOrangeAlt.withValues(alpha: 0.2),
-                            blurRadius: 0,
-                            spreadRadius: 0,
+                            color: Color(0x0D000000),
+                            offset: Offset(0, 4),
+                            blurRadius: 24,
+                            spreadRadius: -4,
                           ),
                         ],
                       ),
-                      child: const Icon(
-                        Icons.lock_clock,
-                        size: 40,
-                        color: AppColors.textSecondary,
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 96,
+                            height: 96,
+                            decoration: BoxDecoration(
+                              color: AppPalette.of(context).surfaceMuted,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.lock_clock,
+                              size: 40,
+                              color: AppPalette.of(context).textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.xl),
+                          Text(
+                            'Your session has expired',
+                            style: AppTypography.h1(
+                              color: AppPalette.of(context).textInk,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          Text(
+                            'For your security, you have been logged out. '
+                            'Please sign in again to continue managing your '
+                            'wholesale orders.',
+                            style: AppTypography.input(
+                              color: AppPalette.of(context).textSecondary,
+                            ).copyWith(height: 24 / 16),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: AppSpacing.xxl),
+                          AppButton(
+                            label: 'Sign In Again',
+                            icon: Icons.login,
+                            variant: AppButtonVariant.brandFilled,
+                            onPressed: () =>
+                                Navigator.of(context).pushNamedAndRemoveUntil(
+                                  AppRoutes.login,
+                                  (_) => false,
+                                ),
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
+                          AppButton(
+                            label: 'Return to Home',
+                            variant: AppButtonVariant.secondary,
+                            onPressed: () =>
+                                Navigator.of(context).pushNamedAndRemoveUntil(
+                                  AppRoutes.home,
+                                  (_) => false,
+                                  arguments: true,
+                                ),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xl),
-                    Text(
-                      'Your session has expired',
-                      style: AppTypography.h1(color: AppColors.textInk),
-                      textAlign: TextAlign.center,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.headset_mic_outlined,
+                          size: 14,
+                          color: AppPalette.of(context).textTertiary,
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            'Need assistance?',
+                            style: AppTypography.caption(
+                              color: AppPalette.of(context).textTertiary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            'Contact Support',
+                            style: AppTypography.bodySemibold(
+                              color: AppPalette.of(context).brandDark,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: AppSpacing.sm),
+                    const SizedBox(height: AppSpacing.xs),
                     Text(
-                      'For your security, you have been\n'
-                      'logged out. Please sign in again to\n'
-                      'continue managing your wholesale\n'
-                      'orders.',
-                      style: AppTypography.input(color: AppColors.textSecondary)
-                          .copyWith(height: 24 / 16),
+                      'Al Basit Traders',
+                      style: AppTypography.caption(
+                        color: AppPalette.of(context).textTertiary,
+                      ),
                       textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: AppSpacing.xxl),
-                    AppButton(
-                      label: 'Sign In Again',
-                      icon: Icons.login,
-                      variant: AppButtonVariant.brandFilled,
-                      onPressed: () => Navigator.of(context)
-                          .pushNamedAndRemoveUntil(AppRoutes.login, (_) => false),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: AppSpacing.lg),
-                    AppButton(
-                      label: 'Return to Home',
-                      variant: AppButtonVariant.secondary,
-                      onPressed: () => Navigator.of(context)
-                          .pushNamedAndRemoveUntil(
-                            AppRoutes.home,
-                            (_) => false,
-                            arguments: true,
-                          ),
-                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: AppSpacing.xl),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.headset_mic_outlined, size: 14, color: AppColors.textTertiary),
-                  const SizedBox(width: 4),
-                  Text('Need assistance?', style: AppTypography.caption(color: AppColors.textTertiary)),
-                  const SizedBox(width: 4),
-                  Text(
-                    'Contact Support',
-                    style: AppTypography.bodySemibold(color: AppColors.brandDark),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'Nankana Distributors System',
-                style: AppTypography.caption(color: const Color(0xFFC5C7C5)),
-              ),
-              const Spacer(),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );

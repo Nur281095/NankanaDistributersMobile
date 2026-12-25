@@ -1,12 +1,17 @@
+import '../../theme/app_colors.dart';
+import 'package:nankana_distributers_mobile/core/theme/app_palette.dart';
 import 'package:flutter/material.dart';
 
-import '../../theme/app_colors.dart';
 import '../../theme/app_shadows.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 
 class AppBottomNavItem {
-  const AppBottomNavItem({required this.icon, required this.label, this.badgeCount});
+  const AppBottomNavItem({
+    required this.icon,
+    required this.label,
+    this.badgeCount,
+  });
 
   final IconData icon;
   final String label;
@@ -33,12 +38,14 @@ class AppBottomNavBar extends StatelessWidget {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return Material(
-      color: AppColors.pageBackgroundCool,
+      color: AppPalette.of(context).pageBackgroundCool,
       elevation: 0,
       child: DecoratedBox(
-        decoration: const BoxDecoration(
-          color: AppColors.pageBackgroundCool,
-          border: Border(top: BorderSide(color: AppColors.borderDefault)),
+        decoration: BoxDecoration(
+          color: AppPalette.of(context).pageBackgroundCool,
+          border: Border(
+            top: BorderSide(color: AppPalette.of(context).borderDefault),
+          ),
           boxShadow: AppShadows.soft,
         ),
         child: Padding(
@@ -70,7 +77,11 @@ class AppBottomNavBar extends StatelessWidget {
 }
 
 class _NavTile extends StatelessWidget {
-  const _NavTile({required this.item, required this.active, required this.onTap});
+  const _NavTile({
+    required this.item,
+    required this.active,
+    required this.onTap,
+  });
 
   final AppBottomNavItem item;
   final bool active;
@@ -83,7 +94,9 @@ class _NavTile extends StatelessWidget {
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
-          color: active ? AppColors.radioSelectedBg : Colors.transparent,
+          color: active
+              ? AppPalette.of(context).radioSelectedBg
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
         ),
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
@@ -97,14 +110,16 @@ class _NavTile extends StatelessWidget {
                 Icon(
                   item.icon,
                   size: 20,
-                  color: active ? AppColors.brandDark : AppColors.textSecondary,
+                  color: active
+                      ? AppPalette.of(context).brandDark
+                      : AppPalette.of(context).textSecondary,
                 ),
                 if (item.badgeCount != null && item.badgeCount! > 0)
                   Positioned(
                     right: -8,
                     top: -6,
                     child: DecoratedBox(
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         color: AppColors.danger,
                         shape: BoxShape.circle,
                       ),
@@ -114,10 +129,10 @@ class _NavTile extends StatelessWidget {
                           '${item.badgeCount}',
                           style: AppTypography.caption(color: Colors.white)
                               .copyWith(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            height: 1,
-                          ),
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                height: 1,
+                              ),
                         ),
                       ),
                     ),
@@ -128,8 +143,12 @@ class _NavTile extends StatelessWidget {
             Text(
               item.label,
               style: active
-                  ? AppTypography.navLabelActive()
-                  : AppTypography.navLabel(),
+                  ? AppTypography.navLabelActive(
+                      color: AppPalette.of(context).brandDark,
+                    )
+                  : AppTypography.navLabel(
+                      color: AppPalette.of(context).textSecondary,
+                    ),
             ),
           ],
         ),

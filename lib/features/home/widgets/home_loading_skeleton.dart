@@ -35,9 +35,10 @@ class HomeLoadingSkeleton extends StatelessWidget {
           height: railHeight,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            itemCount: 3,
-            separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.lg),
-            itemBuilder: (_, _) => _ProductCardSkeleton(width: cardWidth),
+            itemCount: 2,
+            separatorBuilder: (_, _) =>
+                const SizedBox(width: HomeProductRail.columnGap),
+            itemBuilder: (_, _) => _ProductColumnSkeleton(width: cardWidth),
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
@@ -55,6 +56,26 @@ class HomeLoadingSkeleton extends StatelessWidget {
   }
 }
 
+class _ProductColumnSkeleton extends StatelessWidget {
+  const _ProductColumnSkeleton({required this.width});
+
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: width,
+      child: Column(
+        children: [
+          _ProductCardSkeleton(width: width),
+          const SizedBox(height: HomeProductRail.rowGap),
+          _ProductCardSkeleton(width: width),
+        ],
+      ),
+    );
+  }
+}
+
 class _ProductCardSkeleton extends StatelessWidget {
   const _ProductCardSkeleton({required this.width});
 
@@ -62,44 +83,36 @@ class _ProductCardSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final imageWidth = width - 18;
-    final imageHeight = imageWidth / HomeProductCard.imageAspectRatio;
-
     return SizedBox(
       width: width,
       height: HomeProductCard.heightFor(width),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: AppPalette.of(context).surface,
           borderRadius: AppRadius.smRadius,
-          border: Border.all(color: AppColors.borderDefault),
+          border: Border.all(color: AppPalette.of(context).borderDefault),
         ),
         child: Padding(
-          padding: const EdgeInsets.all(9),
+          padding: const EdgeInsets.all(8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: imageWidth,
-                height: imageHeight,
-                decoration: BoxDecoration(
-                  color: AppColors.skeletonBg,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              SkeletonBox(width: width * 0.66, height: 16),
-              const SizedBox(height: 2),
-              SkeletonBox(width: width * 0.85, height: 40),
+              const SkeletonBox(width: 40, height: 16),
+              const Spacer(),
+              SkeletonBox(width: width * 0.45, height: 12),
               const SizedBox(height: 4),
-              SkeletonBox(width: width * 0.4, height: 20),
-              const SizedBox(height: 4),
-              SkeletonBox(width: width * 0.5, height: 24),
-              const SizedBox(height: 16 + AppSpacing.sm),
-              SkeletonBox(
-                width: width - 18,
-                height: HomeProductCard.stepperHeight,
-                borderRadius: AppRadius.xsRadius,
+              SkeletonBox(width: width * 0.85, height: 28),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(child: SkeletonBox(width: width * 0.4, height: 18)),
+                  const SizedBox(width: 8),
+                  const SkeletonBox(
+                    width: HomeProductCard.stepperHeight,
+                    height: HomeProductCard.stepperHeight,
+                    borderRadius: AppRadius.pillRadius,
+                  ),
+                ],
               ),
             ],
           ),
@@ -123,9 +136,11 @@ class _BentoSkeleton extends StatelessWidget {
               child: Container(
                 height: 160,
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: AppPalette.of(context).surface,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.borderDefault),
+                  border: Border.all(
+                    color: AppPalette.of(context).borderDefault,
+                  ),
                 ),
               ),
             ),
@@ -136,18 +151,22 @@ class _BentoSkeleton extends StatelessWidget {
                   Container(
                     height: 76,
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
+                      color: AppPalette.of(context).surface,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.borderDefault),
+                      border: Border.all(
+                        color: AppPalette.of(context).borderDefault,
+                      ),
                     ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   Container(
                     height: 76,
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
+                      color: AppPalette.of(context).surface,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.borderDefault),
+                      border: Border.all(
+                        color: AppPalette.of(context).borderDefault,
+                      ),
                     ),
                   ),
                 ],
@@ -159,9 +178,9 @@ class _BentoSkeleton extends StatelessWidget {
         Container(
           height: 80,
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: AppPalette.of(context).surface,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.borderDefault),
+            border: Border.all(color: AppPalette.of(context).borderDefault),
           ),
         ),
       ],

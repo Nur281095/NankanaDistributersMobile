@@ -1,0 +1,6 @@
+# Copy this file to android/key.properties. Do not commit the real file.
+# storeFile may be an absolute path or a path relative to android/.
+storePassword=replace-with-a-strong-keystore-password
+keyPassword=replace-with-a-strong-key-password
+keyAlias=albasit-upload
+storeFile=../upload-keystore.jks

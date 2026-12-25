@@ -17,6 +17,8 @@ abstract final class AppSpacing {
   static const double controlHeight = 48; // buttons, inputs, stepper
   static const double topBarHeight = 64; // home-style top app bar
   static const double topBarBackEnabledHeight = 48;
+  /// Back chevron / arrow in [AppBackTopBar] and other nav headers.
+  static const double backIconSize = 28;
   static const double bottomNavHeight = 72;
   static const double fabSize = 56;
   static const double avatarSm = 48;

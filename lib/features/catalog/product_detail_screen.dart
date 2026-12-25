@@ -1,26 +1,67 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/network/error_presenter.dart';
 import '../../core/theme/theme.dart';
+import '../../core/widgets/buttons/app_button.dart';
 import '../../core/widgets/feedback/app_toast.dart';
+import '../../core/widgets/media/app_image.dart';
+import '../../core/widgets/media/fullscreen_image_gallery.dart';
 import '../../core/widgets/navigation/app_top_bar.dart';
-import '../../core/widgets/product/quantity_stepper.dart';
-import 'data/catalog_mock_data.dart';
+import '../cart/cart_controller.dart';
+import '../cart/models/cart_models.dart';
+import '../cart/widgets/product_quantity_sheet.dart';
+import 'data/catalog_providers.dart';
 import 'models/catalog_models.dart';
 
 /// Product detail (Figma `1:1469`).
-class ProductDetailScreen extends StatefulWidget {
+class ProductDetailScreen extends ConsumerStatefulWidget {
   const ProductDetailScreen({super.key, required this.productId});
 
   final String productId;
 
   @override
-  State<ProductDetailScreen> createState() => _ProductDetailScreenState();
+  ConsumerState<ProductDetailScreen> createState() =>
+      _ProductDetailScreenState();
 }
 
-class _ProductDetailScreenState extends State<ProductDetailScreen> {
+class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   int _page = 0;
-  int _qty = 10;
   final _pageController = PageController();
+  bool _loading = true;
+  String? _error;
+  CatalogProduct? _product;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final product = await ref
+          .read(catalogApiProvider)
+          .fetchProduct(widget.productId);
+      if (!mounted) return;
+      setState(() {
+        _product = product;
+        _loading = false;
+        _page = 0;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = presentApiError(error);
+        _product = null;
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -30,14 +71,34 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final product = CatalogMockData.productById(widget.productId);
+    if (_loading) {
+      return const Scaffold(
+        appBar: AppBackTopBar(title: 'Product Details'),
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    final product = _product;
     if (product == null) {
       return Scaffold(
         appBar: const AppBackTopBar(title: 'Product Details'),
         body: Center(
-          child: Text(
-            'Product not available',
-            style: AppTypography.bodyRegular(),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _error ?? 'Product not available',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.bodyRegular(
+                    color: AppPalette.of(context).textSecondary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                AppButton(label: 'Retry', onPressed: _load),
+              ],
+            ),
           ),
         ),
       );
@@ -45,9 +106,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final out = product.stockState == CatalogStockState.outOfStock;
+    final cart = CartScope.of(context);
+    final cartQuantity = cart.quantityFor(product.id);
 
     return Scaffold(
-      backgroundColor: AppColors.surfaceReadonly,
+      backgroundColor: AppPalette.of(context).surfaceReadonly,
       appBar: AppBackTopBar(
         title: 'Product Details',
         actions: [
@@ -88,9 +151,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             ),
           ),
           DecoratedBox(
-            decoration: const BoxDecoration(
-              color: AppColors.surface,
-              border: Border(top: BorderSide(color: AppColors.borderDefault)),
+            decoration: BoxDecoration(
+              color: AppPalette.of(context).surface,
+              border: Border(
+                top: BorderSide(color: AppPalette.of(context).borderDefault),
+              ),
               boxShadow: [
                 BoxShadow(
                   color: Color(0x0D000000),
@@ -106,73 +171,48 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 AppSpacing.lg,
                 17 + bottomInset,
               ),
-              child: Row(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(
-                    width: 160,
-                    child: QuantityStepper(
-                      quantity: _qty,
-                      onDecrement: out || _qty <= 1
-                          ? null
-                          : () => setState(() => _qty--),
-                      onIncrement: out || _qty >= 999
-                          ? null
-                          : () => setState(() => _qty++),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.lg),
-                  Expanded(
-                    child: SizedBox(
-                      height: AppSpacing.controlHeight,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: out
-                              ? const Color(0xFFE0E3E4)
-                              : AppColors.accentOrangeAlt,
-                          borderRadius: AppRadius.smRadius,
-                        ),
-                        child: Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            borderRadius: AppRadius.smRadius,
-                            onTap: out
-                                ? null
-                                : () => AppToast.success(
-                                      context,
-                                      title: 'Added to order',
-                                      message:
-                                          '$_qty × ${product.name} (mock — Phase 4 cart).',
-                                    ),
-                            child: Center(
-                              child: out
-                                  ? Text(
-                                      'Out of Stock',
-                                      style: AppTypography.bodySemibold(
-                                        color: AppColors.textSecondary,
-                                      ),
-                                    )
-                                  : Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(
-                                          Icons.shopping_cart_outlined,
-                                          size: 18,
-                                          color: AppColors.textOnOrange,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          'Add to Order',
-                                          style: AppTypography.bodySemibold(
-                                            color: AppColors.textOnOrange,
-                                          ).copyWith(letterSpacing: 0.28),
-                                        ),
-                                      ],
-                                    ),
-                            ),
-                          ),
-                        ),
+                  if (product.hasPackOption) ...[
+                    Text(
+                      '${product.itemsPerCarton} items per '
+                      '${product.effectivePackLabel.toLowerCase()}',
+                      style: AppTypography.caption(
+                        color: AppPalette.of(context).textSecondary,
                       ),
                     ),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
+                  AppButton(
+                    label: out
+                        ? 'Out of Stock'
+                        : cartQuantity > 0
+                        ? 'Edit cart · $cartQuantity pieces'
+                        : 'Choose quantity',
+                    icon: Icons.shopping_cart_outlined,
+                    onPressed: out
+                        ? null
+                        : () => showProductQuantitySheet(
+                            context: context,
+                            cart: cart,
+                            productId: product.id,
+                            name: product.name,
+                            unitPrice: product.unitPrice > 0
+                                ? product.unitPrice
+                                : parsePriceLabel(product.priceLabel),
+                            originalUnitPrice:
+                                product.originalPriceLabel == null
+                                ? null
+                                : parsePriceLabel(product.originalPriceLabel!),
+                            imageAsset: product.imageAsset,
+                            unitLabel: product.unit,
+                            sku: product.sku,
+                            stockQuantity: product.stockQuantity,
+                            itemsPerCarton: product.itemsPerCarton,
+                            packLabel: product.packLabel,
+                          ),
                   ),
                 ],
               ),
@@ -200,9 +240,11 @@ class _Gallery extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(bottom: BorderSide(color: AppColors.borderDefault)),
+      decoration: BoxDecoration(
+        color: AppPalette.of(context).surface,
+        border: Border(
+          bottom: BorderSide(color: AppPalette.of(context).borderDefault),
+        ),
       ),
       child: SizedBox(
         height: 320,
@@ -213,17 +255,25 @@ class _Gallery extends StatelessWidget {
               itemCount: images.length,
               onPageChanged: onPageChanged,
               itemBuilder: (context, index) {
-                return Image.asset(
-                  images[index],
-                  fit: BoxFit.cover,
-                  width: double.infinity,
-                  errorBuilder: (context, error, stackTrace) => const ColoredBox(
-                    color: AppColors.surfaceReadonly,
-                    child: Center(
-                      child: Icon(
-                        Icons.inventory_2_outlined,
-                        size: 48,
-                        color: AppColors.textTertiary,
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => FullscreenImageGallery.open(
+                    context,
+                    images: images,
+                    initialIndex: index,
+                  ),
+                  child: AppImage(
+                    images[index],
+                    fit: BoxFit.contain,
+                    width: double.infinity,
+                    placeholder: ColoredBox(
+                      color: AppPalette.of(context).surface,
+                      child: Center(
+                        child: Icon(
+                          Icons.inventory_2_outlined,
+                          size: 48,
+                          color: AppPalette.of(context).textTertiary,
+                        ),
                       ),
                     ),
                   ),
@@ -246,8 +296,8 @@ class _Gallery extends StatelessWidget {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: i == page
-                              ? AppColors.brandDark
-                              : AppColors.borderDefault,
+                              ? AppPalette.of(context).brandDark
+                              : AppPalette.of(context).borderDefault,
                         ),
                       ),
                     ],
@@ -274,27 +324,32 @@ class _IdentityCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(
-                product.brandName.toUpperCase(),
-                style: AppTypography.caption(color: AppColors.brandDark)
-                    .copyWith(
-                  fontWeight: FontWeight.w500,
-                  letterSpacing: 0.6,
+              Flexible(
+                child: Text(
+                  product.brandName.toUpperCase(),
+                  style: AppTypography.caption(
+                    color: AppPalette.of(context).brandDark,
+                  ).copyWith(fontWeight: FontWeight.w500, letterSpacing: 0.6),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(horizontal: 4),
                 child: Icon(
                   Icons.chevron_right,
                   size: 12,
-                  color: AppColors.textTertiary,
+                  color: AppPalette.of(context).textTertiary,
                 ),
               ),
-              Text(
-                product.categoryLabel ?? 'Catalog',
-                style: AppTypography.caption().copyWith(
-                  fontWeight: FontWeight.w500,
-                  letterSpacing: 0.48,
+              Flexible(
+                child: Text(
+                  product.categoryLabel ?? 'Catalog',
+                  style: AppTypography.caption(
+                    color: AppPalette.of(context).textSecondary,
+                  ).copyWith(fontWeight: FontWeight.w500, letterSpacing: 0.48),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
@@ -302,42 +357,46 @@ class _IdentityCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             product.name,
-            style: AppTypography.h1(color: AppColors.textInk),
+            style: AppTypography.h1(color: AppPalette.of(context).textInk),
           ),
           const SizedBox(height: AppSpacing.sm),
           Row(
             children: [
               Text.rich(
                 TextSpan(
-                  style: AppTypography.bodyRegular(),
+                  style: AppTypography.bodyRegular(
+                    color: AppPalette.of(context).textSecondary,
+                  ),
                   children: [
                     const TextSpan(text: 'SKU: '),
                     TextSpan(
                       text: product.sku ?? '—',
                       style: AppTypography.bodySemibold(
-                        color: AppColors.textSecondary,
+                        color: AppPalette.of(context).textSecondary,
                       ).copyWith(fontWeight: FontWeight.w700),
                     ),
                   ],
                 ),
               ),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16),
                 child: CircleAvatar(
                   radius: 2,
-                  backgroundColor: AppColors.borderDefault,
+                  backgroundColor: AppPalette.of(context).borderDefault,
                 ),
               ),
               Flexible(
                 child: Text.rich(
                   TextSpan(
-                    style: AppTypography.bodyRegular(),
+                    style: AppTypography.bodyRegular(
+                      color: AppPalette.of(context).textSecondary,
+                    ),
                     children: [
                       const TextSpan(text: 'Unit: '),
                       TextSpan(
                         text: product.unitDetail ?? product.unit,
                         style: AppTypography.bodySemibold(
-                          color: AppColors.textSecondary,
+                          color: AppPalette.of(context).textSecondary,
                         ).copyWith(fontWeight: FontWeight.w700),
                       ),
                     ],
@@ -371,25 +430,35 @@ class _PricingCard extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(
-                      product.priceLabel,
-                      style: AppTypography.h4(color: AppColors.brandDark)
-                          .copyWith(
-                        fontSize: 20,
-                        height: 24 / 20,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.2,
+                    Flexible(
+                      child: Text(
+                        product.priceLabel,
+                        style:
+                            AppTypography.h4(
+                              color: AppPalette.of(context).brandDark,
+                            ).copyWith(
+                              fontSize: 20,
+                              height: 24 / 20,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.2,
+                            ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     if (product.originalPriceLabel != null) ...[
                       const SizedBox(width: 8),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Text(
-                          product.originalPriceLabel!,
-                          style: AppTypography.bodyRegular(
-                            color: AppColors.textTertiary,
-                          ).copyWith(decoration: TextDecoration.lineThrough),
+                      Flexible(
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            product.originalPriceLabel!,
+                            style: AppTypography.bodyRegular(
+                              color: AppPalette.of(context).textTertiary,
+                            ).copyWith(decoration: TextDecoration.lineThrough),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ),
                     ],
@@ -399,12 +468,13 @@ class _PricingCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     product.bulkDiscountNote!,
-                    style: AppTypography.caption(
-                      color: AppColors.warningText,
-                    ).copyWith(
-                      fontWeight: FontWeight.w500,
-                      letterSpacing: 0.48,
-                    ),
+                    style:
+                        AppTypography.caption(
+                          color: AppPalette.of(context).warningText,
+                        ).copyWith(
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: 0.48,
+                        ),
                   ),
                 ],
               ],
@@ -414,7 +484,7 @@ class _PricingCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: inStock
                   ? const Color(0x33ABEFE6)
-                  : AppColors.disabledBg,
+                  : AppPalette.of(context).disabledBg,
               borderRadius: AppRadius.pillRadius,
             ),
             child: Padding(
@@ -426,20 +496,21 @@ class _PricingCard extends StatelessWidget {
                     inStock ? Icons.check_circle : Icons.cancel_outlined,
                     size: 14,
                     color: inStock
-                        ? AppColors.brandDark
-                        : AppColors.textSecondary,
+                        ? AppPalette.of(context).brandDark
+                        : AppPalette.of(context).textSecondary,
                   ),
                   const SizedBox(width: 4),
                   Text(
                     inStock ? 'In Stock' : 'Out of Stock',
-                    style: AppTypography.caption(
-                      color: inStock
-                          ? AppColors.brandDark
-                          : AppColors.textSecondary,
-                    ).copyWith(
-                      fontWeight: FontWeight.w500,
-                      letterSpacing: 0.48,
-                    ),
+                    style:
+                        AppTypography.caption(
+                          color: inStock
+                              ? AppPalette.of(context).brandDark
+                              : AppPalette.of(context).textSecondary,
+                        ).copyWith(
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: 0.48,
+                        ),
                   ),
                 ],
               ),
@@ -464,24 +535,29 @@ class _DescriptionCard extends StatelessWidget {
         children: [
           Text(
             'Product Description',
-            style: AppTypography.h4(color: AppColors.textInk),
+            style: AppTypography.h4(color: AppPalette.of(context).textInk),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
             product.description ?? 'No description available.',
-            style: AppTypography.bodyRegular().copyWith(height: 22.75 / 14),
+            style: AppTypography.bodyRegular(
+              color: AppPalette.of(context).textSecondary,
+            ).copyWith(height: 22.75 / 14),
           ),
           if (product.shelfLife != null ||
               product.storage != null ||
               product.origin != null) ...[
             const SizedBox(height: AppSpacing.lg),
-            const Divider(height: 1, color: Color(0xFFE0E3E4)),
+            Divider(height: 1, color: AppPalette.of(context).borderDefault),
             const SizedBox(height: 17),
             Row(
               children: [
                 if (product.shelfLife != null)
                   Expanded(
-                    child: _Spec(label: 'Shelf Life', value: product.shelfLife!),
+                    child: _Spec(
+                      label: 'Shelf Life',
+                      value: product.shelfLife!,
+                    ),
                   ),
                 if (product.storage != null)
                   Expanded(
@@ -513,10 +589,16 @@ class _Spec extends StatelessWidget {
       children: [
         Text(
           label,
-          style: AppTypography.caption(color: AppColors.textTertiary)
-              .copyWith(fontWeight: FontWeight.w500, letterSpacing: 0.48),
+          style: AppTypography.caption(
+            color: AppPalette.of(context).textTertiary,
+          ).copyWith(fontWeight: FontWeight.w500, letterSpacing: 0.48),
         ),
-        Text(value, style: AppTypography.bodyRegular(color: AppColors.textInk)),
+        Text(
+          value,
+          style: AppTypography.bodyRegular(
+            color: AppPalette.of(context).textInk,
+          ),
+        ),
       ],
     );
   }
@@ -531,9 +613,9 @@ class _Card extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppPalette.of(context).surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.borderDefault),
+        border: Border.all(color: AppPalette.of(context).borderDefault),
         boxShadow: const [
           BoxShadow(
             color: Color(0x0D000000),

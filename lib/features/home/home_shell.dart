@@ -1,397 +1,274 @@
+import 'package:nankana_distributers_mobile/core/theme/app_palette.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_routes.dart';
+import '../../core/auth/session_controller.dart';
 import '../../core/theme/theme.dart';
-import '../../core/widgets/buttons/app_button.dart';
+import '../../core/utils/support_launcher.dart';
 import '../../core/widgets/feedback/app_toast.dart';
 import '../../core/widgets/navigation/app_bottom_nav_bar.dart';
 import '../../core/widgets/navigation/app_top_bar.dart';
 import '../../core/widgets/navigation/whatsapp_fab.dart';
-import '../auth/logout_confirmation_sheet.dart';
+import '../account/account_hub_screen.dart';
+import '../cart/cart_controller.dart';
+import '../cart/cart_screen.dart';
 import '../catalog/catalog_tab_screen.dart';
+import '../notifications/data/notifications_providers.dart';
+import '../notifications/models/notification_models.dart';
+import '../orders/orders_tab_screen.dart';
 import 'home_screen.dart';
-import 'models/home_models.dart';
 import 'widgets/home_guest_content.dart';
 
-/// Main app shell after bootstrap/auth — bottom nav + Home / Catalog tabs.
-/// Cart / Orders / Account remain lightweight placeholders until later phases.
-class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, this.isGuest = false});
+/// Main app shell after bootstrap/auth — bottom nav + Home / Catalog / Cart /
+/// Orders / Account.
+class HomeShell extends ConsumerStatefulWidget {
+  const HomeShell({super.key, this.isGuest = false, this.initialTabIndex = 0});
 
+  /// Route argument for explicit guest entry. Ignored when a session token
+  /// is present (authenticated users always see the signed-in shell).
   final bool isGuest;
 
+  /// Bottom-nav index to open first (0 Home … 3 Orders … 4 Account).
+  final int initialTabIndex;
+
   @override
-  State<HomeShell> createState() => _HomeShellState();
+  ConsumerState<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends ConsumerState<HomeShell> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final GlobalKey<HomeScreenState> _homeKey = GlobalKey<HomeScreenState>();
   final GlobalKey<CatalogTabScreenState> _catalogKey =
       GlobalKey<CatalogTabScreenState>();
-  int _tabIndex = 0;
+  final GlobalKey<OrdersTabScreenState> _ordersKey =
+      GlobalKey<OrdersTabScreenState>();
+  late int _tabIndex;
+  bool _didRefreshCart = false;
+  bool _didRefreshUnread = false;
 
-  static const _navItems = [
-    AppBottomNavItem(icon: Icons.home, label: 'Home'),
-    AppBottomNavItem(icon: Icons.grid_view, label: 'Catalog'),
-    AppBottomNavItem(icon: Icons.shopping_cart_outlined, label: 'Cart', badgeCount: 3),
-    AppBottomNavItem(icon: Icons.receipt_long_outlined, label: 'Orders'),
-    AppBottomNavItem(icon: Icons.person_outline, label: 'Account'),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _tabIndex = widget.initialTabIndex.clamp(0, 4);
+  }
 
   void _onTab(int index) {
+    final previous = _tabIndex;
     setState(() => _tabIndex = index);
+    // Reload when opening Orders so newly placed orders appear.
+    if (index == 3 && previous != 3) {
+      _ordersKey.currentState?.reload();
+    }
+    // Pull server cart when opening Cart (auth only; guests stay local).
+    if (index == 2 && previous != 2 && !_isGuest) {
+      CartScope.of(context).refresh();
+    }
   }
 
   void _openCatalog() {
     setState(() => _tabIndex = 1);
   }
 
-  PreferredSizeWidget _buildAppBar(BuildContext context) {
+  bool get _isGuest {
+    final session = ref.watch(sessionControllerProvider);
+    if (session.isAuthenticated) return false;
+    return widget.isGuest || session.isGuest;
+  }
+
+  void _refreshCartIfNeeded(CartController cart) {
+    if (_didRefreshCart) return;
+    _didRefreshCart = true;
+    if (_isGuest) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      cart.refresh();
+    });
+  }
+
+  void _refreshUnreadIfNeeded() {
+    if (_didRefreshUnread) return;
+    _didRefreshUnread = true;
+    final guest = _isGuest;
+    // Never modify providers synchronously during build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (guest) {
+        ref.read(unreadCountProvider.notifier).clear();
+        return;
+      }
+      ref.read(unreadCountProvider.notifier).refresh();
+    });
+  }
+
+  Future<void> _onNotifications(BuildContext context) async {
+    final guest = _isGuest;
+    await Navigator.of(context).pushNamed(
+      AppRoutes.notifications,
+      arguments: {
+        'isGuest': guest,
+        if (guest) 'viewState': NotificationsViewState.guest.name,
+      },
+    );
+    if (!mounted || guest) return;
+    await ref.read(unreadCountProvider.notifier).refresh();
+  }
+
+  void _openOrderDetail(String orderId) {
+    Navigator.of(
+      context,
+    ).pushNamed(AppRoutes.orderDetail, arguments: {'orderId': orderId});
+  }
+
+  List<AppBottomNavItem> _navItems(int badgeCount) => [
+    const AppBottomNavItem(icon: Icons.home, label: 'Home'),
+    const AppBottomNavItem(icon: Icons.grid_view, label: 'Catalog'),
+    AppBottomNavItem(
+      icon: Icons.shopping_cart_outlined,
+      label: 'Cart',
+      badgeCount: badgeCount > 0 ? badgeCount : null,
+    ),
+    const AppBottomNavItem(icon: Icons.receipt_long_outlined, label: 'Orders'),
+    const AppBottomNavItem(icon: Icons.person_outline, label: 'Account'),
+  ];
+
+  PreferredSizeWidget? _buildAppBar(
+    BuildContext context, {
+    required bool cartEmpty,
+    required bool isGuest,
+    required int notificationCount,
+  }) {
     final topInset = MediaQuery.paddingOf(context).top;
+    void openNotifications() {
+      // ignore: discarded_futures
+      _onNotifications(context);
+    }
+
     if (_tabIndex == 1) {
-      return _CatalogTopBar(
+      return AppHomeTopBar(
+        title: 'Catalog',
         topInset: topInset,
-        onMenuTap: () {
-          if (widget.isGuest) {
-            _scaffoldKey.currentState?.openDrawer();
-          } else {
-            AppToast.warning(
-              context,
-              title: 'Menu',
-              message: 'Account hub lands in Phase 7.',
-            );
-          }
-        },
+        notificationCount: notificationCount,
         onSearchTap: () => Navigator.of(context).pushNamed(AppRoutes.search),
-        onNotificationsTap: () => AppToast.warning(
-          context,
-          title: 'Notifications',
-          message: 'Notifications land in Phase 6.',
-        ),
+        onNotificationsTap: openNotifications,
+      );
+    }
+
+    if (_tabIndex == 2 && !cartEmpty) {
+      return AppHomeTopBar(
+        title: 'Shopping Cart',
+        topInset: topInset,
+        notificationCount: notificationCount,
+        onNotificationsTap: openNotifications,
+      );
+    }
+
+    if (_tabIndex == 3) {
+      return AppHomeTopBar(
+        title: 'Orders',
+        topInset: topInset,
+        notificationCount: notificationCount,
+        onNotificationsTap: openNotifications,
+      );
+    }
+
+    if (_tabIndex == 4) {
+      return AppHomeTopBar(
+        title: 'Account',
+        topInset: topInset,
+        notificationCount: notificationCount,
+        onNotificationsTap: openNotifications,
       );
     }
 
     return AppHomeTopBar(
       topInset: topInset,
-      showNotificationDot: !widget.isGuest,
-      onMenuTap: () {
-        if (widget.isGuest) {
-          _scaffoldKey.currentState?.openDrawer();
-        } else {
-          AppToast.warning(
-            context,
-            title: 'Menu',
-            message: 'Account hub lands in Phase 7.',
-          );
-        }
-      },
-      onNotificationsTap: () => AppToast.warning(
-        context,
-        title: 'Notifications',
-        message: 'Notifications land in Phase 6.',
-      ),
+      notificationCount: notificationCount,
+      onSearchTap: _tabIndex == 0
+          ? () => Navigator.of(context).pushNamed(AppRoutes.search)
+          : null,
+      onNotificationsTap: openNotifications,
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final cart = CartScope.of(context);
+    final isGuest = _isGuest;
+    final unreadCount = ref.watch(unreadCountProvider);
+    final showNotificationDot = !isGuest && unreadCount > 0;
+    _refreshCartIfNeeded(cart);
+    _refreshUnreadIfNeeded();
+
+    final badge = cart.itemsCount;
+    final nav = _navItems(badge);
+
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: widget.isGuest
-          ? AppColors.pageBackgroundCool
-          : AppColors.pageBackground,
-      drawer: widget.isGuest ? const GuestDrawer() : null,
-      appBar: _buildAppBar(context),
+      backgroundColor: AppPalette.of(context).pageBackgroundCool,
+      drawer: isGuest ? const GuestDrawer() : null,
+      appBar: _buildAppBar(
+        context,
+        cartEmpty: cart.isEmpty,
+        isGuest: isGuest,
+        notificationCount: isGuest ? 0 : unreadCount,
+      ),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      floatingActionButton: _tabIndex == 0 && !widget.isGuest
+      floatingActionButton: _tabIndex == 0 && !isGuest
           ? Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: WhatsAppFab(
-                onTap: () => AppToast.success(
-                  context,
-                  title: 'WhatsApp support',
-                  message: 'Opens support chat when settings are wired.',
-                ),
+                onTap: () async {
+                  final ok = await SupportLauncher.whatsapp(
+                    SupportLauncher.defaultWhatsapp,
+                  );
+                  if (!context.mounted || ok) return;
+                  AppToast.error(
+                    context,
+                    title: 'Could not open WhatsApp',
+                    message: 'Please install WhatsApp or try Support.',
+                  );
+                },
               ),
             )
           : null,
       bottomNavigationBar: AppBottomNavBar(
         currentIndex: _tabIndex,
         onTap: _onTab,
-        items: widget.isGuest
+        items: isGuest
             ? [
-                for (final item in _navItems)
+                for (final item in nav)
                   AppBottomNavItem(
                     icon: item.icon,
                     label: item.label,
+                    badgeCount: item.label == 'Cart' ? item.badgeCount : null,
                   ),
               ]
-            : _navItems,
+            : nav,
       ),
       body: IndexedStack(
         index: _tabIndex,
         children: [
           HomeScreen(
             key: _homeKey,
-            isGuest: widget.isGuest,
+            isGuest: isGuest,
             onBrowseCatalog: _openCatalog,
+            onViewCart: () => _onTab(2),
           ),
           CatalogTabScreen(key: _catalogKey),
-          const _TabPlaceholder(
-            title: 'Cart',
-            subtitle: 'Phase 4 — Shopping cart screens.',
+          CartScreen(onBrowseCatalog: _openCatalog, isGuest: isGuest),
+          OrdersTabScreen(
+            key: _ordersKey,
+            isGuest: isGuest,
+            onBrowseCatalog: _openCatalog,
+            onOpenOrder: _openOrderDetail,
           ),
-          const _TabPlaceholder(
-            title: 'Orders',
-            subtitle: 'Phase 6 — Order list & detail.',
-          ),
-          _AccountPlaceholder(
-            isGuest: widget.isGuest,
-            onPreviewEmptyHome: () {
-              setState(() => _tabIndex = 0);
-              _homeKey.currentState?.setFeedState(HomeFeedState.empty);
-            },
-            onPreviewPopulatedHome: () {
-              setState(() => _tabIndex = 0);
-              _homeKey.currentState?.setFeedState(HomeFeedState.populated);
-            },
-            onPreviewLoadingHome: () {
-              setState(() => _tabIndex = 0);
-              _homeKey.currentState?.setFeedState(HomeFeedState.loading);
-              Future<void>.delayed(const Duration(milliseconds: 900), () {
-                _homeKey.currentState?.setFeedState(HomeFeedState.populated);
-              });
-            },
-            onPreviewCatalogLoading: () {
-              setState(() => _tabIndex = 1);
-              _catalogKey.currentState?.previewLoading();
-            },
-            onOpenOfferPlaceholder: () =>
-                Navigator.of(context).pushNamed(AppRoutes.offerPlaceholder),
-            onOpenSearch: () =>
-                Navigator.of(context).pushNamed(AppRoutes.search),
+          AccountHubScreen(
+            isGuest: isGuest,
+            showNotificationDot: showNotificationDot,
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Catalog-tab top bar: menu · Catalog · search + notifications (Figma `1:1147`).
-class _CatalogTopBar extends StatelessWidget implements PreferredSizeWidget {
-  const _CatalogTopBar({
-    required this.topInset,
-    this.onMenuTap,
-    this.onSearchTap,
-    this.onNotificationsTap,
-  });
-
-  final double topInset;
-  final VoidCallback? onMenuTap;
-  final VoidCallback? onSearchTap;
-  final VoidCallback? onNotificationsTap;
-
-  @override
-  Size get preferredSize =>
-      Size.fromHeight(AppSpacing.topBarHeight + topInset);
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.pageBackgroundCool,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(height: topInset),
-          Container(
-            height: AppSpacing.topBarHeight,
-            decoration: const BoxDecoration(
-              color: AppColors.pageBackgroundCool,
-              border: Border(bottom: BorderSide(color: AppColors.borderDefault)),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: Row(
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.menu, color: AppColors.textPrimary),
-                  onPressed: onMenuTap,
-                ),
-                Expanded(
-                  child: Text(
-                    'Catalog',
-                    textAlign: TextAlign.center,
-                    style: AppTypography.h1(),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.search, color: AppColors.textPrimary),
-                  onPressed: onSearchTap,
-                ),
-                IconButton(
-                  icon: const Icon(
-                    Icons.notifications_none,
-                    color: AppColors.textPrimary,
-                  ),
-                  onPressed: onNotificationsTap,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TabPlaceholder extends StatelessWidget {
-  const _TabPlaceholder({required this.title, required this.subtitle});
-
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(title, style: AppTypography.h3()),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              subtitle,
-              style: AppTypography.bodyRegular(),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _AccountPlaceholder extends StatelessWidget {
-  const _AccountPlaceholder({
-    required this.isGuest,
-    required this.onPreviewEmptyHome,
-    required this.onPreviewPopulatedHome,
-    required this.onPreviewLoadingHome,
-    required this.onPreviewCatalogLoading,
-    required this.onOpenOfferPlaceholder,
-    required this.onOpenSearch,
-  });
-
-  final bool isGuest;
-  final VoidCallback onPreviewEmptyHome;
-  final VoidCallback onPreviewPopulatedHome;
-  final VoidCallback onPreviewLoadingHome;
-  final VoidCallback onPreviewCatalogLoading;
-  final VoidCallback onOpenOfferPlaceholder;
-  final VoidCallback onOpenSearch;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      children: [
-        Text(
-          isGuest ? 'Account (guest)' : 'Account',
-          style: AppTypography.h3(),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          isGuest
-              ? 'Sign in for orders, addresses, and wholesale pricing. '
-                  'Full Account hub lands in Phase 7.'
-              : 'Phase 7 will replace this with the real Account hub. '
-                  'Use the actions below for Phase 1–3 QA.',
-          style: AppTypography.bodyRegular(),
-        ),
-        const SizedBox(height: AppSpacing.xl),
-        if (isGuest) ...[
-          AppButton(
-            label: 'Sign In',
-            variant: AppButtonVariant.brandFilled,
-            onPressed: () => Navigator.of(context).pushNamed(AppRoutes.login),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          AppButton(
-            label: 'Create account',
-            variant: AppButtonVariant.secondary,
-            onPressed: () =>
-                Navigator.of(context).pushNamed(AppRoutes.register),
-          ),
-        ] else ...[
-          AppButton(
-            label: 'Log out…',
-            variant: AppButtonVariant.destructive,
-            onPressed: () => showLogoutConfirmation(context),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          AppButton(
-            label: 'Simulate session expired',
-            variant: AppButtonVariant.secondary,
-            onPressed: () =>
-                Navigator.of(context).pushNamed(AppRoutes.sessionExpired),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          AppButton(
-            label: 'Simulate offline bootstrap',
-            variant: AppButtonVariant.ghost,
-            onPressed: () =>
-                Navigator.of(context).pushNamed(AppRoutes.offline),
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          Text('Home QA', style: AppTypography.bodySemibold()),
-          const SizedBox(height: AppSpacing.sm),
-          AppButton(
-            label: 'Preview Home loading',
-            variant: AppButtonVariant.ghost,
-            onPressed: onPreviewLoadingHome,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          AppButton(
-            label: 'Preview Home populated',
-            variant: AppButtonVariant.ghost,
-            onPressed: onPreviewPopulatedHome,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          AppButton(
-            label: 'Preview Home empty',
-            variant: AppButtonVariant.ghost,
-            onPressed: onPreviewEmptyHome,
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          Text('Catalog QA', style: AppTypography.bodySemibold()),
-          const SizedBox(height: AppSpacing.sm),
-          AppButton(
-            label: 'Preview Catalog loading',
-            variant: AppButtonVariant.ghost,
-            onPressed: onPreviewCatalogLoading,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          AppButton(
-            label: 'Open Search',
-            variant: AppButtonVariant.ghost,
-            onPressed: onOpenSearch,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          AppButton(
-            label: 'Open offer placeholder',
-            variant: AppButtonVariant.ghost,
-            onPressed: onOpenOfferPlaceholder,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          AppButton(
-            label: 'Open component library (dev)',
-            variant: AppButtonVariant.ghost,
-            onPressed: () =>
-                Navigator.of(context).pushNamed(AppRoutes.componentLibrary),
-          ),
-        ],
-      ],
     );
   }
 }

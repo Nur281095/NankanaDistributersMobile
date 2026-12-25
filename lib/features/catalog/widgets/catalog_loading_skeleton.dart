@@ -23,13 +23,29 @@ class CatalogLoadingSkeleton extends StatelessWidget {
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: const [
-              SkeletonBox(width: 96, height: 32, borderRadius: AppRadius.pillRadius),
+              SkeletonBox(
+                width: 96,
+                height: 32,
+                borderRadius: AppRadius.pillRadius,
+              ),
               SizedBox(width: AppSpacing.sm),
-              SkeletonBox(width: 128, height: 32, borderRadius: AppRadius.pillRadius),
+              SkeletonBox(
+                width: 128,
+                height: 32,
+                borderRadius: AppRadius.pillRadius,
+              ),
               SizedBox(width: AppSpacing.sm),
-              SkeletonBox(width: 80, height: 32, borderRadius: AppRadius.pillRadius),
+              SkeletonBox(
+                width: 80,
+                height: 32,
+                borderRadius: AppRadius.pillRadius,
+              ),
               SizedBox(width: AppSpacing.sm),
-              SkeletonBox(width: 112, height: 32, borderRadius: AppRadius.pillRadius),
+              SkeletonBox(
+                width: 112,
+                height: 32,
+                borderRadius: AppRadius.pillRadius,
+              ),
             ],
           ),
         ),
@@ -51,9 +67,9 @@ class _CompanyRowSkeleton extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(17),
       decoration: BoxDecoration(
-        color: AppColors.pageBackgroundCool,
+        color: AppPalette.of(context).pageBackgroundCool,
         borderRadius: AppRadius.smRadius,
-        border: Border.all(color: AppColors.borderDefault),
+        border: Border.all(color: AppPalette.of(context).borderDefault),
       ),
       child: const Row(
         children: [

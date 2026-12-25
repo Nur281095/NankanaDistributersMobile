@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/app_colors.dart';
+import '../../theme/app_palette.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_typography.dart';
 
@@ -14,7 +14,7 @@ class StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final spec = _spec();
+    final spec = _spec(context);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: spec.background,
@@ -28,38 +28,41 @@ class StatusBadge extends StatelessWidget {
           children: [
             Icon(spec.icon, size: 12, color: spec.foreground),
             const SizedBox(width: 4),
-            Text(spec.label, style: AppTypography.caption(color: spec.foreground)),
+            Text(
+              spec.label,
+              style: AppTypography.caption(color: spec.foreground),
+            ),
           ],
         ),
       ),
     );
   }
 
-  _StatusSpec _spec() {
+  _StatusSpec _spec(BuildContext context) {
     switch (status) {
       case OrderStatus.delivered:
-        return const _StatusSpec(
+        return _StatusSpec(
           label: 'Delivered',
           icon: Icons.check_circle,
-          foreground: AppColors.success,
-          background: AppColors.successBg,
-          border: AppColors.successBorder,
+          foreground: AppPalette.of(context).success,
+          background: AppPalette.of(context).successBg,
+          border: AppPalette.of(context).successBorder,
         );
       case OrderStatus.pendingProcessing:
-        return const _StatusSpec(
+        return _StatusSpec(
           label: 'Pending Processing',
           icon: Icons.pending,
-          foreground: AppColors.warningText,
-          background: AppColors.warningBg,
-          border: AppColors.warningBorder,
+          foreground: AppPalette.of(context).warningText,
+          background: AppPalette.of(context).warningBg,
+          border: AppPalette.of(context).warningBorder,
         );
       case OrderStatus.cancelled:
-        return const _StatusSpec(
+        return _StatusSpec(
           label: 'Cancelled',
           icon: Icons.cancel,
-          foreground: AppColors.danger,
-          background: AppColors.dangerBgSoft,
-          border: AppColors.dangerBorderSoft,
+          foreground: AppPalette.of(context).danger,
+          background: AppPalette.of(context).dangerBgSoft,
+          border: AppPalette.of(context).dangerBorderSoft,
         );
     }
   }

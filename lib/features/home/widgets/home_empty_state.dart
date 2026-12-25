@@ -20,8 +20,8 @@ class HomeEmptyState extends StatelessWidget {
             Container(
               width: 256,
               height: 256,
-              decoration: const BoxDecoration(
-                color: AppColors.surfaceReadonly,
+              decoration: BoxDecoration(
+                color: AppPalette.of(context).surfaceReadonly,
                 shape: BoxShape.circle,
               ),
               clipBehavior: Clip.antiAlias,
@@ -30,10 +30,10 @@ class HomeEmptyState extends StatelessWidget {
                 child: Image.asset(
                   HomeMockData.emptyIllustration,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => const Icon(
+                  errorBuilder: (_, _, _) => Icon(
                     Icons.inventory_2_outlined,
                     size: 64,
-                    color: AppColors.textTertiary,
+                    color: AppPalette.of(context).textTertiary,
                   ),
                 ),
               ),
@@ -41,7 +41,7 @@ class HomeEmptyState extends StatelessWidget {
             const SizedBox(height: AppSpacing.sm),
             Text(
               'Products coming soon',
-              style: AppTypography.h1(color: AppColors.textInk),
+              style: AppTypography.h1(color: AppPalette.of(context).textInk),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: AppSpacing.sm),
@@ -50,7 +50,9 @@ class HomeEmptyState extends StatelessWidget {
               'with the latest wholesale FMCG inventory.\n'
               'Please check back shortly to view our updated\n'
               'catalog and pricing.',
-              style: AppTypography.bodyRegular(),
+              style: AppTypography.bodyRegular(
+                color: AppPalette.of(context).textSecondary,
+              ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: AppSpacing.xxl),

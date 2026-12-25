@@ -1,210 +1,107 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_routes.dart';
-import '../../core/theme/theme.dart';
+import 'bootstrap_service.dart';
 
 /// Splash Loading — Figma node `1:283` (390×884 reference frame).
-class SplashScreen extends StatefulWidget {
+///
+/// Runs Phase 1 bootstrap: health → settings → session restore → route.
+class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
   @override
-  State<SplashScreen> createState() => _SplashScreenState();
+  ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
+class _SplashScreenState extends ConsumerState<SplashScreen> {
+  static const _minDisplay = Duration(milliseconds: 900);
+
   @override
   void initState() {
     super.initState();
-    Future<void>.delayed(const Duration(milliseconds: 1600), () {
-      if (!mounted) return;
-      Navigator.of(context).pushReplacementNamed(AppRoutes.welcome);
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _bootstrap());
+  }
+
+  Future<void> _bootstrap() async {
+    final started = DateTime.now();
+    final result = await ref.read(bootstrapServiceProvider).run();
+
+    final elapsed = DateTime.now().difference(started);
+    if (elapsed < _minDisplay) {
+      await Future<void>.delayed(_minDisplay - elapsed);
+    }
+    if (!mounted) return;
+
+    switch (result.destination) {
+      case BootstrapDestination.offline:
+        Navigator.of(context).pushReplacementNamed(AppRoutes.offline);
+        return;
+      case BootstrapDestination.welcome:
+        Navigator.of(context).pushReplacementNamed(AppRoutes.welcome);
+        return;
+      case BootstrapDestination.home:
+        Navigator.of(context).pushReplacementNamed(AppRoutes.home);
+        return;
+      case BootstrapDestination.changePassword:
+        Navigator.of(context).pushReplacementNamed(
+          AppRoutes.changePassword,
+          arguments: {'forced': true},
+        );
+        return;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
-
     return Scaffold(
-      backgroundColor: AppColors.splashBackground,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          const _DecorativeBackground(),
-          Padding(
-            padding: EdgeInsets.only(bottom: 88.39 + bottomInset),
-            child: Column(
-              children: [
-                const SizedBox(height: 32),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        _LogoTile(),
-                        const SizedBox(height: 24),
-                        Text(
-                          'Nankana Distributors',
-                          textAlign: TextAlign.center,
-                          style: AppTypography.h1(color: Colors.white).copyWith(
-                            letterSpacing: -0.6,
-                            height: 32 / 24,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 280),
-                          child: Opacity(
-                            opacity: 0.9,
-                            child: Column(
-                              children: [
-                                Text(
-                                  'Order wholesale brands for your',
-                                  textAlign: TextAlign.center,
-                                  style: AppTypography.input(
-                                    color: AppColors.splashSubtitle,
-                                  ).copyWith(height: 24 / 16),
-                                ),
-                                Text(
-                                  'shop',
-                                  textAlign: TextAlign.center,
-                                  style: AppTypography.input(
-                                    color: AppColors.splashSubtitle,
-                                  ).copyWith(height: 24 / 16),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(0, 24, 0, 32),
-                  child: Container(
-                    width: 52,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(9999),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+      backgroundColor: const Color(0xFF131618),
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF35211F), Color(0xFF14191F), Color(0xFF171C35)],
+            stops: [0, 0.48, 1],
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LogoTile extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 104,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Container(
-          width: 96,
-          height: 96,
-          decoration: BoxDecoration(
-            color: const Color(0xFFF7FAFB),
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x1A000000),
-                offset: Offset(0, 20),
-                blurRadius: 25,
-                spreadRadius: -5,
+        ),
+        child: SafeArea(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 32),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 340),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(22),
+                      child: Image.asset(
+                        'assets/images/al_basit_brand.png',
+                        fit: BoxFit.contain,
+                        semanticLabel: 'Al Basit Traders, Nankana Sahib',
+                      ),
+                    ),
+                  ),
+                ),
               ),
-              BoxShadow(
-                color: Color(0x1A000000),
-                offset: Offset(0, 8),
-                blurRadius: 10,
-                spreadRadius: -6,
+              const Positioned(
+                bottom: 48,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Color(0xFFE8AA56),
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
-          child: Center(
-            child: SvgPicture.asset(
-              'assets/images/splash_logo_icon.svg',
-              width: 40,
-              height: 40,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DecorativeBackground extends StatelessWidget {
-  const _DecorativeBackground();
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Opacity(
-        opacity: 0.2,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned(
-              left: -78,
-              top: -176.8,
-              child: _BlurredBlob(
-                width: 234,
-                height: 530.39,
-                blurSigma: 50,
-              ),
-            ),
-            Positioned(
-              right: -78,
-              top: 530.39,
-              child: _BlurredBlob(
-                width: 195,
-                height: 442,
-                blurSigma: 60,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _BlurredBlob extends StatelessWidget {
-  const _BlurredBlob({
-    required this.width,
-    required this.height,
-    required this.blurSigma,
-  });
-
-  final double width;
-  final double height;
-  final double blurSigma;
-
-  @override
-  Widget build(BuildContext context) {
-    return ImageFiltered(
-      imageFilter: ImageFilter.blur(
-        sigmaX: blurSigma,
-        sigmaY: blurSigma,
-      ),
-      child: Container(
-        width: width,
-        height: height,
-        decoration: const BoxDecoration(
-          color: AppColors.splashGlow,
-          shape: BoxShape.circle,
         ),
       ),
     );

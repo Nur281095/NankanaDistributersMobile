@@ -18,7 +18,7 @@ class OfferPlaceholderScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.pageBackgroundCool,
+      backgroundColor: AppPalette.of(context).pageBackgroundCool,
       appBar: AppBackTopBar(title: title),
       body: SafeArea(
         child: ListView(
@@ -29,20 +29,22 @@ class OfferPlaceholderScreen extends StatelessWidget {
               aspectRatio: 4 / 3,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceReadonly,
+                  color: AppPalette.of(context).surfaceReadonly,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.borderDefault),
+                  border: Border.all(
+                    color: AppPalette.of(context).borderDefault,
+                  ),
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(15),
                   child: Image.asset(
                     'assets/images/catalog/offer_placeholder.jpg',
                     fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => const Center(
+                    errorBuilder: (context, error, stackTrace) => Center(
                       child: Icon(
                         Icons.local_offer_outlined,
                         size: 48,
-                        color: AppColors.textTertiary,
+                        color: AppPalette.of(context).textTertiary,
                       ),
                     ),
                   ),
@@ -53,15 +55,16 @@ class OfferPlaceholderScreen extends StatelessWidget {
             Text(
               'Offer Not Yet Available',
               textAlign: TextAlign.center,
-              style: AppTypography.h1(color: AppColors.textInk),
+              style: AppTypography.h1(color: AppPalette.of(context).textInk),
             ),
             const SizedBox(height: AppSpacing.lg),
             Text(
               'This offer isn’t available in the app yet. We are preparing the '
               'wholesale catalog for the Ramadan season. Details coming soon.',
               textAlign: TextAlign.center,
-              style: AppTypography.input(color: AppColors.textSecondary)
-                  .copyWith(height: 24 / 16),
+              style: AppTypography.input(
+                color: AppPalette.of(context).textSecondary,
+              ).copyWith(height: 24 / 16),
             ),
             const SizedBox(height: AppSpacing.xxl),
             AppButton(

@@ -74,4 +74,15 @@ abstract final class AppColors {
   static const Color delivered = success;
   static const Color pendingProcessing = warningText;
   static const Color cancelled = danger;
+
+  // Order fulfillment chips (Phase 6)
+  static const Color statusPackedBg = Color(0xFFE0E7FF);
+  static const Color statusPackedText = Color(0xFF3730A3);
+  static const Color statusOnWayBg = Color(0xFFFEF3C7);
+  static const Color statusOnWayText = Color(0xFF92400E);
+  static const Color statusReceivedBg = Color(0xFFDBEAFE);
+  static const Color statusReceivedText = Color(0xFF1E40AF);
+  static const Color statusPaidBg = Color(0xFFDCFCE7);
+  static const Color statusPaidText = Color(0xFF166534);
+  static const Color statusPendingChipBg = Color(0xFFE6E9EA);
 }

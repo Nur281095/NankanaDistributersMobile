@@ -3,6 +3,20 @@ library;
 
 enum CatalogStockState { inStock, lowStock, outOfStock }
 
+class CatalogOffer {
+  const CatalogOffer({
+    required this.title,
+    required this.description,
+    required this.imageUrl,
+    required this.endDate,
+  });
+
+  final String title;
+  final String description;
+  final String imageUrl;
+  final DateTime? endDate;
+}
+
 class CatalogCompany {
   const CatalogCompany({
     required this.id,
@@ -34,6 +48,7 @@ class CatalogBrand {
     required this.name,
     required this.category,
     required this.logoAsset,
+    this.companyName,
   });
 
   final String id;
@@ -41,6 +56,7 @@ class CatalogBrand {
   final String name;
   final String category;
   final String logoAsset;
+  final String? companyName;
 }
 
 class CatalogProduct {
@@ -53,9 +69,13 @@ class CatalogProduct {
     required this.unit,
     required this.priceLabel,
     required this.imageAsset,
+    this.unitPrice = 0,
     this.originalPriceLabel,
     this.discountLabel,
     this.stockState = CatalogStockState.inStock,
+    this.stockQuantity = 0,
+    this.itemsPerCarton,
+    this.packLabel,
     this.sku,
     this.unitDetail,
     this.categoryLabel,
@@ -74,10 +94,14 @@ class CatalogProduct {
   final String name;
   final String unit;
   final String priceLabel;
+  final double unitPrice;
   final String imageAsset;
   final String? originalPriceLabel;
   final String? discountLabel;
   final CatalogStockState stockState;
+  final int stockQuantity;
+  final int? itemsPerCarton;
+  final String? packLabel;
   final String? sku;
   final String? unitDetail;
   final String? categoryLabel;
@@ -89,6 +113,13 @@ class CatalogProduct {
   final String? bulkDiscountNote;
 
   bool get inStock => stockState != CatalogStockState.outOfStock;
+
+  bool get hasPackOption => itemsPerCarton != null && itemsPerCarton! >= 2;
+
+  String get effectivePackLabel {
+    final label = packLabel?.trim();
+    return label == null || label.isEmpty ? 'Carton' : label;
+  }
 
   List<String> get images =>
       galleryAssets.isEmpty ? [imageAsset] : galleryAssets;

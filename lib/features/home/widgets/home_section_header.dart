@@ -25,8 +25,9 @@ class HomeSectionHeader extends StatelessWidget {
           Expanded(
             child: Text(
               title,
-              style: AppTypography.bodySemibold(color: AppColors.textInk)
-                  .copyWith(fontSize: 18, height: 24 / 18),
+              style: AppTypography.bodySemibold(
+                color: AppPalette.of(context).textInk,
+              ).copyWith(fontSize: 18, height: 24 / 18),
             ),
           ),
           ?trailing,
@@ -40,8 +41,9 @@ class HomeSectionHeader extends StatelessWidget {
               ),
               child: Text(
                 actionLabel!,
-                style: AppTypography.bodySemibold(color: AppColors.brandDark)
-                    .copyWith(fontSize: 14, letterSpacing: 0.28),
+                style: AppTypography.bodySemibold(
+                  color: AppPalette.of(context).brandDark,
+                ).copyWith(fontSize: 14, letterSpacing: 0.28),
               ),
             ),
         ],

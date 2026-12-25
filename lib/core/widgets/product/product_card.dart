@@ -1,3 +1,5 @@
+import 'package:nankana_distributers_mobile/core/theme/app_palette.dart';
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -6,6 +8,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
+import '../media/app_image.dart';
 import 'quantity_stepper.dart';
 
 /// Stock badge variant for catalog / search grids.
@@ -42,6 +45,7 @@ class ProductCard extends StatelessWidget {
   final String price;
   final String? originalPrice;
   final String? discountLabel;
+
   /// Optional trailing unit hint (e.g. `/ unit`). Omitted from the price
   /// row when sale prices are present to avoid overflow in narrow cards.
   final String? unitLabel;
@@ -51,8 +55,8 @@ class ProductCard extends StatelessWidget {
   final bool inStock;
   final ProductCardStock stock;
   final int quantity;
-  final VoidCallback? onDecrement;
-  final VoidCallback? onIncrement;
+  final FutureOr<void> Function()? onDecrement;
+  final FutureOr<void> Function()? onIncrement;
   final VoidCallback? onNotifyMe;
   final VoidCallback? onTap;
   final bool showBrand;
@@ -65,15 +69,17 @@ class ProductCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final expandBody = constraints.hasBoundedHeight &&
-            constraints.maxHeight.isFinite;
+        final expandBody =
+            constraints.hasBoundedHeight && constraints.maxHeight.isFinite;
 
         return Opacity(
           opacity: _isOut ? 0.75 : 1,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: _isOut ? AppColors.pageBackgroundCool : AppColors.surface,
-              border: Border.all(color: AppColors.borderCard),
+              color: _isOut
+                  ? AppPalette.of(context).pageBackgroundCool
+                  : AppPalette.of(context).surface,
+              border: Border.all(color: AppPalette.of(context).borderCard),
               borderRadius: AppRadius.smRadius,
             ),
             child: ClipRRect(
@@ -85,12 +91,12 @@ class ProductCard extends StatelessWidget {
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: onTap,
-                    child: _buildImageArea(),
+                    child: _buildImageArea(context),
                   ),
                   if (expandBody)
-                    Expanded(child: _buildDetails(expandPrice: true))
+                    Expanded(child: _buildDetails(context, expandPrice: true))
                   else
-                    _buildDetails(expandPrice: false),
+                    _buildDetails(context, expandPrice: false),
                 ],
               ),
             ),
@@ -102,7 +108,7 @@ class ProductCard extends StatelessWidget {
 
   /// Title at top, price vertically centered in leftover space, stepper pinned
   /// to the bottom of the card body.
-  Widget _buildDetails({required bool expandPrice}) {
+  Widget _buildDetails(BuildContext context, {required bool expandPrice}) {
     final titleBlock = GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
@@ -115,11 +121,8 @@ class ProductCard extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppTypography.caption(
-                color: AppColors.textSecondary,
-              ).copyWith(
-                letterSpacing: 0.3,
-                fontWeight: FontWeight.w500,
-              ),
+                color: AppPalette.of(context).textSecondary,
+              ).copyWith(letterSpacing: 0.3, fontWeight: FontWeight.w500),
             ),
             const SizedBox(height: 2),
           ],
@@ -130,7 +133,9 @@ class ProductCard extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: AppTypography.bodySemibold(
-                color: _isOut ? AppColors.textSecondary : AppColors.textInk,
+                color: _isOut
+                    ? AppPalette.of(context).textSecondary
+                    : AppPalette.of(context).textInk,
               ).copyWith(height: 1.25, fontSize: 14),
             ),
           ),
@@ -141,20 +146,22 @@ class ProductCard extends StatelessWidget {
     final price = GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: _buildPriceBlock(),
+      child: _buildPriceBlock(context),
     );
 
     final footer = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        _isOut ? _buildNotifyButton() : _buildStepperRow(),
+        _isOut ? _buildNotifyButton(context) : _buildStepperRow(context),
         if (!_isOut && minOrderNote != null) ...[
           const SizedBox(height: AppSpacing.xs),
           Center(
             child: Text(
               minOrderNote!,
-              style: AppTypography.caption(),
+              style: AppTypography.caption(
+                color: AppPalette.of(context).textSecondary,
+              ),
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -173,10 +180,7 @@ class ProductCard extends StatelessWidget {
           titleBlock,
           if (expandPrice)
             Expanded(
-              child: Align(
-                alignment: Alignment.center,
-                child: price,
-              ),
+              child: Align(alignment: Alignment.center, child: price),
             )
           else ...[
             const SizedBox(height: AppSpacing.sm),
@@ -189,22 +193,22 @@ class ProductCard extends StatelessWidget {
     );
   }
 
-  Widget _buildImageArea() {
+  Widget _buildImageArea(BuildContext context) {
     return AspectRatio(
       aspectRatio: imageAspectRatio,
       child: Stack(
         fit: StackFit.expand,
         children: [
           ColoredBox(
-            color: _isOut
-                ? const Color(0xFFE0E3E4)
-                : AppColors.surfaceReadonly,
-            child: _buildImage(),
+            color: AppPalette.of(context).surface,
+            child: _buildImage(context),
           ),
           Positioned(
             left: 8,
             top: 8,
-            child: _StockBadge(stock: _isOut ? ProductCardStock.outOfStock : stock),
+            child: _StockBadge(
+              stock: _isOut ? ProductCardStock.outOfStock : stock,
+            ),
           ),
           if (!_isOut && discountLabel != null)
             Positioned(
@@ -212,12 +216,14 @@ class ProductCard extends StatelessWidget {
               top: 8,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: AppColors.danger,
+                  color: AppPalette.of(context).danger,
                   borderRadius: AppRadius.pillRadius,
                 ),
                 child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
                   child: Text(
                     discountLabel!,
                     style: AppTypography.caption(color: Colors.white).copyWith(
@@ -232,9 +238,7 @@ class ProductCard extends StatelessWidget {
             Positioned.fill(
               child: BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 0.5, sigmaY: 0.5),
-                child: const ColoredBox(
-                  color: Color(0x80EFFCF9),
-                ),
+                child: const ColoredBox(color: Color(0x80EFFCF9)),
               ),
             ),
         ],
@@ -242,49 +246,51 @@ class ProductCard extends StatelessWidget {
     );
   }
 
-  Widget _buildImage() {
-    Widget image;
-    if (imageAsset != null) {
-      image = Image.asset(
-        imageAsset!,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => const Center(
-          child: Icon(
-            Icons.inventory_2_outlined,
-            size: 40,
-            color: AppColors.textTertiary,
-          ),
-        ),
-      );
-    } else if (imageUrl != null) {
-      image = Image.network(
-        imageUrl!,
-        fit: BoxFit.contain,
-        errorBuilder: (context, error, stackTrace) => const Center(
-          child: Icon(
-            Icons.inventory_2_outlined,
-            size: 40,
-            color: AppColors.textTertiary,
-          ),
-        ),
-      );
-    } else {
-      image = const Center(
-        child: Icon(
-          Icons.inventory_2_outlined,
-          size: 40,
-          color: AppColors.textTertiary,
-        ),
-      );
-    }
+  Widget _buildImage(BuildContext context) {
+    final source = imageAsset ?? imageUrl;
+    final Widget image = source == null || source.isEmpty
+        ? Center(
+            child: Icon(
+              Icons.inventory_2_outlined,
+              size: 40,
+              color: AppPalette.of(context).textTertiary,
+            ),
+          )
+        : AppImage(
+            source,
+            fit: BoxFit.cover,
+            placeholder: Center(
+              child: Icon(
+                Icons.inventory_2_outlined,
+                size: 40,
+                color: AppPalette.of(context).textTertiary,
+              ),
+            ),
+          );
 
     if (_isOut) {
       return ColorFiltered(
         colorFilter: const ColorFilter.matrix(<double>[
-          0.2126, 0.7152, 0.0722, 0, 0,
-          0.2126, 0.7152, 0.0722, 0, 0,
-          0.2126, 0.7152, 0.0722, 0, 0,
-          0, 0, 0, 1, 0,
+          0.2126,
+          0.7152,
+          0.0722,
+          0,
+          0,
+          0.2126,
+          0.7152,
+          0.0722,
+          0,
+          0,
+          0.2126,
+          0.7152,
+          0.0722,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
         ]),
         child: image,
       );
@@ -294,11 +300,13 @@ class ProductCard extends StatelessWidget {
 
   /// Sale prices stack so narrow grid cells never overflow.
   /// Both regular and sale blocks are centered between title and stepper.
-  Widget _buildPriceBlock() {
+  Widget _buildPriceBlock(BuildContext context) {
     final onSale = originalPrice != null;
     final priceColor = _isOut
-        ? AppColors.textSecondary
-        : (onSale ? AppColors.danger : AppColors.brandDark);
+        ? AppPalette.of(context).textSecondary
+        : (onSale
+              ? AppPalette.of(context).danger
+              : AppPalette.of(context).brandDark);
 
     final priceStyle = AppTypography.bodySemibold(color: priceColor).copyWith(
       fontSize: 18,
@@ -326,7 +334,9 @@ class ProductCard extends StatelessWidget {
               const SizedBox(width: 4),
               Text(
                 unitLabel!,
-                style: AppTypography.caption(color: AppColors.textSecondary),
+                style: AppTypography.caption(
+                  color: AppPalette.of(context).textSecondary,
+                ),
               ),
             ],
           ],
@@ -357,16 +367,18 @@ class ProductCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
-                  style: AppTypography.caption().copyWith(
-                    decoration: TextDecoration.lineThrough,
-                  ),
+                  style: AppTypography.caption(
+                    color: AppPalette.of(context).textSecondary,
+                  ).copyWith(decoration: TextDecoration.lineThrough),
                 ),
               ),
               if (unitLabel != null) ...[
                 const SizedBox(width: 4),
                 Text(
                   unitLabel!,
-                  style: AppTypography.caption(color: AppColors.textSecondary),
+                  style: AppTypography.caption(
+                    color: AppPalette.of(context).textSecondary,
+                  ),
                 ),
               ],
             ],
@@ -376,7 +388,7 @@ class ProductCard extends StatelessWidget {
     );
   }
 
-  Widget _buildStepperRow() {
+  Widget _buildStepperRow(BuildContext context) {
     return QuantityStepper(
       quantity: quantity,
       height: stepperHeight,
@@ -385,14 +397,14 @@ class ProductCard extends StatelessWidget {
     );
   }
 
-  Widget _buildNotifyButton() {
+  Widget _buildNotifyButton(BuildContext context) {
     return SizedBox(
       height: stepperHeight,
       width: double.infinity,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: AppColors.disabledBg,
-          border: Border.all(color: AppColors.borderDefault),
+          color: AppPalette.of(context).disabledBg,
+          border: Border.all(color: AppPalette.of(context).borderDefault),
           borderRadius: AppRadius.xsRadius,
         ),
         child: Material(
@@ -404,7 +416,7 @@ class ProductCard extends StatelessWidget {
               child: Text(
                 'Out of Stock',
                 style: AppTypography.bodySemibold(
-                  color: AppColors.textSecondary,
+                  color: AppPalette.of(context).textSecondary,
                 ),
               ),
             ),
@@ -426,7 +438,7 @@ class _StockBadge extends StatelessWidget {
       case ProductCardStock.inStock:
         return DecoratedBox(
           decoration: BoxDecoration(
-            color: AppColors.brandPrimary,
+            color: AppPalette.of(context).brandPrimary,
             borderRadius: AppRadius.xsRadius,
           ),
           child: Padding(
@@ -460,14 +472,14 @@ class _StockBadge extends StatelessWidget {
           decoration: BoxDecoration(
             color: const Color(0xFFD7DADB),
             borderRadius: AppRadius.xsRadius,
-            border: Border.all(color: AppColors.textTertiary),
+            border: Border.all(color: AppPalette.of(context).textTertiary),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
             child: Text(
               'OUT OF STOCK',
               style: AppTypography.caption(
-                color: AppColors.textSecondary,
+                color: AppPalette.of(context).textSecondary,
               ).copyWith(letterSpacing: 0.3, fontWeight: FontWeight.w500),
             ),
           ),
