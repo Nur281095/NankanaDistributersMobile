@@ -17,6 +17,7 @@ import '../account/data/address_providers.dart';
 import '../account/models/account_models.dart';
 import '../cart/cart_controller.dart';
 import '../cart/models/cart_models.dart';
+import '../loyalty/providers.dart';
 import 'data/checkout_api.dart';
 import 'data/checkout_mock_data.dart';
 import 'data/checkout_providers.dart';
@@ -25,6 +26,7 @@ import 'widgets/address_select_card.dart';
 import 'widgets/checkout_stepper.dart';
 import 'widgets/checkout_sticky_cta.dart';
 import 'widgets/payment_method_card.dart';
+import 'widgets/use_points_section.dart';
 
 /// 3-step checkout — Delivery → Payment → Review (Figma Phase 5).
 class CheckoutFlowScreen extends ConsumerStatefulWidget {
@@ -47,6 +49,20 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
   String? _addressError;
   List<CheckoutAddress> _addresses = const [];
   CheckoutSummary? _summary;
+  RedeemChoice _redeem = const RedeemChoice.none();
+
+  /// Only the newest summary request may update the screen.
+  int _summaryRequest = 0;
+
+  static const _redeemErrors = {
+    'points_disabled',
+    'points_not_eligible',
+    'points_below_minimum',
+    'points_over_limit',
+    'points_insufficient',
+    'reward_unavailable',
+    'gift_out_of_stock',
+  };
 
   final _notesCtrl = TextEditingController();
 
@@ -124,16 +140,18 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
       paymentMethod: _payment,
       addressId: _selectedAddressId,
       notes: notes.isEmpty ? null : notes,
+      redeem: _redeem,
     );
   }
 
   Future<bool> _fetchSummary({required bool advanceToReview}) async {
+    final request = ++_summaryRequest;
     setState(() => _loadingSummary = true);
     try {
       final summary = await ref
           .read(checkoutApiProvider)
           .fetchSummary(_buildRequest());
-      if (!mounted) return false;
+      if (!mounted || request != _summaryRequest) return false;
       setState(() {
         _summary = summary;
         _loadingSummary = false;
@@ -143,8 +161,19 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
       });
       return true;
     } catch (error) {
-      if (!mounted) return false;
-      setState(() => _loadingSummary = false);
+      if (!mounted || request != _summaryRequest) return false;
+      // The chosen points or gift are no longer valid: drop them and reload.
+      final dropRedeem =
+          _redeem.type != RedeemType.none &&
+          error is ApiException &&
+          _redeemErrors.contains(error.code);
+      setState(() {
+        _loadingSummary = false;
+        if (dropRedeem) {
+          _redeem = const RedeemChoice.none();
+          _summary = null;
+        }
+      });
       AppToast.error(
         context,
         title: 'Checkout unavailable',
@@ -153,11 +182,16 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
       if (error is ApiException && error.code == 'login_required') {
         _recoverFromOrderError(error.code);
       }
+      if (dropRedeem) {
+        return _fetchSummary(advanceToReview: advanceToReview);
+      }
       return false;
     }
   }
 
   Future<void> _goNext() async {
+    // A second tap can arrive before the button rebuilds as disabled.
+    if (_placing || _loadingSummary) return;
     switch (_step) {
       case CheckoutStep.delivery:
         if (_selectedAddressId.isEmpty) {
@@ -193,7 +227,9 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
       case CheckoutStep.delivery:
         Navigator.of(context).maybePop();
       case CheckoutStep.payment:
+        _summaryRequest++;
         setState(() {
+          _loadingSummary = false;
           _summary = null;
           _step = CheckoutStep.delivery;
         });
@@ -211,6 +247,20 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
     await _fetchSummary(advanceToReview: false);
   }
 
+  Future<void> _onRedeemChanged(RedeemChoice choice) async {
+    if (_placing || _loadingSummary) return;
+    final previous = _redeem;
+    _redeem = choice;
+    final pending = _fetchSummary(advanceToReview: false);
+    final request = _summaryRequest;
+    final loaded = await pending;
+    // Keep the choice in step with the totals still on screen. A newer request
+    // already carries this choice, so leave it alone then.
+    if (!loaded && mounted && request == _summaryRequest) {
+      setState(() => _redeem = previous);
+    }
+  }
+
   Future<void> _placeOrder() async {
     setState(() => _placing = true);
     final nav = Navigator.of(context);
@@ -220,6 +270,7 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
           .read(checkoutApiProvider)
           .placeOrder(_buildRequest());
       if (!mounted) return;
+      ref.invalidate(loyaltySummaryProvider);
 
       await cart?.refresh();
 
@@ -265,7 +316,15 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
         title: 'Order failed',
         message: presentApiError(error),
       );
-      if (error is ApiException) _recoverFromOrderError(error.code);
+      if (error is! ApiException) return;
+      if (_redeemErrors.contains(error.code)) {
+        _redeem = const RedeemChoice.none();
+        ref.invalidate(loyaltySummaryProvider);
+        setState(() => _summary = null);
+        await _fetchSummary(advanceToReview: false);
+      } else {
+        _recoverFromOrderError(error.code);
+      }
     }
   }
 
@@ -406,13 +465,25 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
                 isLoadingTotals: _loadingSummary && totals == null,
               ),
               CheckoutStep.review =>
-                _loadingSummary || _summary == null
-                    ? const Center(child: CircularProgressIndicator())
+                _summary == null
+                    ? Center(
+                        child: _loadingSummary
+                            ? const CircularProgressIndicator()
+                            : AppButton(
+                                label: 'Retry',
+                                onPressed: () =>
+                                    _fetchSummary(advanceToReview: false),
+                              ),
+                      )
                     : _ReviewStep(
                         address: selectedAddress,
                         payment: _payment,
                         lines: lines,
                         totals: totals!,
+                        loyalty: _summary!.loyalty,
+                        redeem: _redeem,
+                        loadingTotals: _loadingSummary,
+                        onRedeemChanged: _placing ? null : _onRedeemChanged,
                         notesCtrl: _notesCtrl,
                         onEditDelivery: () =>
                             setState(() => _step = CheckoutStep.delivery),
@@ -428,7 +499,7 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
             isLoading: busy,
             onPressed: busy
                 ? null
-                : (_step == CheckoutStep.delivery && !_canContinueDelivery
+                : (_step == CheckoutStep.delivery && _selectedAddressId.isEmpty
                       ? null
                       : (_step == CheckoutStep.review &&
                                 (totals == null || !totals.minOrderMet)
@@ -725,6 +796,14 @@ class _PaymentStep extends StatelessWidget {
                             label: 'Subtotal',
                             value: formatRs(totals.subtotal),
                           ),
+                          if (totals.discount > 0) ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            _CheckoutPriceRow(
+                              label: 'Points discount',
+                              value: '- ${formatRs(totals.discount)}',
+                              valueColor: AppPalette.of(context).brandDark,
+                            ),
+                          ],
                           if (totals.delivery > 0) ...[
                             const SizedBox(height: AppSpacing.sm),
                             _CheckoutPriceRow(
@@ -789,6 +868,10 @@ class _ReviewStep extends StatelessWidget {
     required this.notesCtrl,
     required this.onEditDelivery,
     required this.onEditPayment,
+    required this.redeem,
+    required this.loadingTotals,
+    required this.onRedeemChanged,
+    this.loyalty,
     this.address,
   });
 
@@ -799,6 +882,10 @@ class _ReviewStep extends StatelessWidget {
   final TextEditingController notesCtrl;
   final VoidCallback onEditDelivery;
   final VoidCallback onEditPayment;
+  final CheckoutLoyalty? loyalty;
+  final RedeemChoice redeem;
+  final bool loadingTotals;
+  final ValueChanged<RedeemChoice>? onRedeemChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -964,7 +1051,18 @@ class _ReviewStep extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              _TotalsCard(totals: totals),
+              if (loyalty case final loyalty? when loyalty.isActive) ...[
+                UsePointsSection(
+                  loyalty: loyalty,
+                  choice: redeem,
+                  onChanged: loadingTotals ? null : onRedeemChanged,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+              ],
+              if (loadingTotals)
+                const Center(child: CircularProgressIndicator())
+              else
+                _TotalsCard(totals: totals),
             ],
           ),
         ),
@@ -1175,6 +1273,14 @@ class _TotalsCard extends StatelessWidget {
             label: 'Subtotal',
             value: formatRs(totals.subtotal),
           ),
+          if (totals.discount > 0) ...[
+            const SizedBox(height: AppSpacing.sm),
+            _CheckoutPriceRow(
+              label: 'Points discount',
+              value: '- ${formatRs(totals.discount)}',
+              valueColor: AppPalette.of(context).brandDark,
+            ),
+          ],
           if (totals.delivery > 0) ...[
             const SizedBox(height: AppSpacing.sm),
             _CheckoutPriceRow(

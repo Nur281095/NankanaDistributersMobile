@@ -57,6 +57,7 @@ class CheckoutRequest {
     this.city,
     this.area,
     this.notes,
+    this.redeem = const RedeemChoice.none(),
   }) : email = null,
        items = null;
 
@@ -70,7 +71,8 @@ class CheckoutRequest {
     this.city,
     this.area,
     this.notes,
-  }) : addressId = null;
+  }) : addressId = null,
+       redeem = const RedeemChoice.none();
 
   final PaymentMethod paymentMethod;
   final String? addressId;
@@ -82,11 +84,13 @@ class CheckoutRequest {
   final String? area;
   final String? notes;
   final List<CheckoutGuestItem>? items;
+  final RedeemChoice redeem;
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{
       'payment_method': paymentMethod.apiValue,
       if (notes != null && notes!.trim().isNotEmpty) 'notes': notes!.trim(),
+      ...redeem.toJson(),
     };
 
     if (items != null) {
@@ -135,6 +139,7 @@ class CheckoutSummary {
     this.deliveryAddress,
     this.deliveryCity,
     this.deliveryArea,
+    this.loyalty,
   });
 
   final CheckoutTotals totals;
@@ -145,6 +150,7 @@ class CheckoutSummary {
   final String? deliveryAddress;
   final String? deliveryCity;
   final String? deliveryArea;
+  final CheckoutLoyalty? loyalty;
 
   factory CheckoutSummary.fromJson(
     Map<String, dynamic> json, {
@@ -180,6 +186,7 @@ class CheckoutSummary {
       totals: CheckoutTotals(
         subtotal: _asDouble(json['subtotal']),
         delivery: _asDouble(json['delivery_charges']),
+        discount: _asDouble(json['discount_amount']),
         tax: _asDouble(json['tax_amount']),
         taxPercent: _asDouble(json['tax_percent']),
         grandTotal: _asDouble(json['grand_total']),
@@ -193,8 +200,32 @@ class CheckoutSummary {
       deliveryAddress: deliveryMap?['address'] as String?,
       deliveryCity: deliveryMap?['city'] as String?,
       deliveryArea: deliveryMap?['area'] as String?,
+      loyalty: _parseLoyalty(json['loyalty']),
     );
   }
+}
+
+CheckoutLoyalty? _parseLoyalty(Object? raw) {
+  if (raw is! Map) return null;
+  final gifts = raw['gifts'];
+  return CheckoutLoyalty(
+    enabled: raw['enabled'] == true,
+    eligible: raw['eligible'] == true,
+    balance: _asInt(raw['balance']),
+    minRedeem: _asInt(raw['min_redeem']),
+    maxDiscountPoints: _asInt(raw['max_discount_points']),
+    willEarn: _asInt(raw['will_earn']),
+    gifts: [
+      if (gifts is List)
+        for (final gift in gifts.whereType<Map>())
+          CheckoutGift(
+            id: _asInt(gift['id']),
+            name: gift['name'] as String? ?? '',
+            points: _asInt(gift['points']),
+            affordable: gift['affordable'] == true,
+          ),
+    ],
+  );
 }
 
 class PlacedOrder {

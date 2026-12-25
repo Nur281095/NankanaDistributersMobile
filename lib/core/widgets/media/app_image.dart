@@ -23,17 +23,23 @@ class AppImage extends StatelessWidget {
   bool get _isNetwork =>
       source.startsWith('http://') || source.startsWith('https://');
 
-  Widget _fallback(BuildContext context) =>
-      placeholder ??
-      ColoredBox(
-        color: AppPalette.of(context).surfaceMuted,
-        child: Center(
-          child: Icon(
-            Icons.image_outlined,
-            color: AppPalette.of(context).brandPrimary.withValues(alpha: 0.35),
+  Widget _fallback(BuildContext context) => SizedBox(
+    width: width,
+    height: height,
+    child:
+        placeholder ??
+        ColoredBox(
+          color: AppPalette.of(context).surfaceMuted,
+          child: Center(
+            child: Icon(
+              Icons.image_outlined,
+              color: AppPalette.of(
+                context,
+              ).brandPrimary.withValues(alpha: 0.35),
+            ),
           ),
         ),
-      );
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -49,21 +55,25 @@ class AppImage extends StatelessWidget {
         errorBuilder: (_, _, _) => _fallback(context),
         loadingBuilder: (context, child, progress) {
           if (progress == null) return child;
-          return ColoredBox(
-            color: AppPalette.of(context).surfaceMuted,
-            child: Center(
-              child: SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: AppPalette.of(
-                    context,
-                  ).brandPrimary.withValues(alpha: 0.5),
-                  value: progress.expectedTotalBytes != null
-                      ? progress.cumulativeBytesLoaded /
-                            progress.expectedTotalBytes!
-                      : null,
+          return SizedBox(
+            width: width,
+            height: height,
+            child: ColoredBox(
+              color: AppPalette.of(context).surfaceMuted,
+              child: Center(
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppPalette.of(
+                      context,
+                    ).brandPrimary.withValues(alpha: 0.5),
+                    value: progress.expectedTotalBytes != null
+                        ? progress.cumulativeBytesLoaded /
+                              progress.expectedTotalBytes!
+                        : null,
+                  ),
                 ),
               ),
             ),

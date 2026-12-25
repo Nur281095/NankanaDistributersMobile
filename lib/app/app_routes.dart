@@ -47,5 +47,6 @@ abstract final class AppRoutes {
   static const support = '/account/support';
   static const deliveryLocation = '/account/delivery-location';
   static const shopVerification = '/account/shop-verification';
+  static const rewards = '/account/rewards';
   static const pushNotificationFlow = '/dev/push-notification-flow';
 }

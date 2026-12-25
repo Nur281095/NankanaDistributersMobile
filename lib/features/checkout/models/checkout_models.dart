@@ -115,11 +115,79 @@ class CheckoutReviewLine {
   double get lineTotal => unitPrice * quantity;
 }
 
+enum RedeemType { none, discount, gift }
+
+/// What the shop wants to use points for on this order.
+class RedeemChoice {
+  const RedeemChoice.none()
+    : type = RedeemType.none,
+      points = null,
+      rewardId = null;
+
+  const RedeemChoice.discount(int this.points)
+    : type = RedeemType.discount,
+      rewardId = null;
+
+  const RedeemChoice.gift(int this.rewardId)
+    : type = RedeemType.gift,
+      points = null;
+
+  final RedeemType type;
+  final int? points;
+  final int? rewardId;
+
+  /// Empty when nothing is redeemed.
+  Map<String, dynamic> toJson() => {
+    if (type != RedeemType.none) 'redeem_type': type.name,
+    if (points != null) 'redeem_points': points,
+    if (rewardId != null) 'reward_id': rewardId,
+  };
+}
+
+class CheckoutGift {
+  const CheckoutGift({
+    required this.id,
+    required this.name,
+    required this.points,
+    required this.affordable,
+  });
+
+  final int id;
+  final String name;
+  final int points;
+  final bool affordable;
+}
+
+/// `loyalty` block of the checkout summary.
+class CheckoutLoyalty {
+  const CheckoutLoyalty({
+    required this.enabled,
+    required this.eligible,
+    required this.balance,
+    this.minRedeem = 0,
+    this.maxDiscountPoints = 0,
+    this.gifts = const [],
+    this.willEarn = 0,
+  });
+
+  final bool enabled;
+  final bool eligible;
+  final int balance;
+  final int minRedeem;
+  final int maxDiscountPoints;
+  final List<CheckoutGift> gifts;
+  final int willEarn;
+
+  bool get isActive => enabled && eligible;
+  bool get belowMinimum => balance < minRedeem;
+}
+
 class CheckoutTotals {
   const CheckoutTotals({
     required this.subtotal,
     required this.delivery,
     required this.grandTotal,
+    this.discount = 0,
     this.tax = 0,
     this.taxPercent = 0,
     this.freeDelivery = false,
@@ -128,6 +196,9 @@ class CheckoutTotals {
 
   final double subtotal;
   final double delivery;
+
+  /// Points discount taken off the items total.
+  final double discount;
 
   /// Order tax added on top of items and delivery.
   final double tax;

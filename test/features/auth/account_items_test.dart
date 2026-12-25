@@ -11,6 +11,9 @@ import 'package:nankana_distributers_mobile/features/account/account_hub_screen.
 import 'package:nankana_distributers_mobile/features/account/change_password_screen.dart';
 import 'package:nankana_distributers_mobile/features/auth/data/auth_controller.dart';
 import 'package:nankana_distributers_mobile/features/auth/login_screen.dart';
+import 'package:nankana_distributers_mobile/features/loyalty/loyalty_api.dart';
+import 'package:nankana_distributers_mobile/features/loyalty/models.dart';
+import 'package:nankana_distributers_mobile/features/loyalty/providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -93,6 +96,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           tokenStorageProvider.overrideWithValue(MemoryTokenStorage()),
+          loyaltyApiProvider.overrideWithValue(_NoLoyalty()),
         ],
       );
       addTearDown(container.dispose);
@@ -120,6 +124,11 @@ void main() {
       expect(find.text(hidden), findsNothing);
     });
   }
+}
+
+class _NoLoyalty extends Fake implements LoyaltyApi {
+  @override
+  Future<LoyaltySummary?> summary() async => null;
 }
 
 class _FakeAuth extends Fake implements AuthController {

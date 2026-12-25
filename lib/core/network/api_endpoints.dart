@@ -22,6 +22,11 @@ abstract final class ApiEndpoints {
   // ── Shop verification ───────────────────────────────────────────
   static const String shopVerification = '/shop-verification';
 
+  // ── Loyalty ─────────────────────────────────────────────────────
+  static const String loyalty = '/loyalty';
+  static const String loyaltyHistory = '/loyalty/history';
+  static const String loyaltyRewards = '/loyalty/rewards';
+
   // ── Home ────────────────────────────────────────────────────────
   static const String home = '/home';
   static String homeSectionOrder(int id) => '$home/sections/$id/order';

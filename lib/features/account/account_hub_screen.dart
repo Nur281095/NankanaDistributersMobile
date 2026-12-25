@@ -10,6 +10,7 @@ import '../../core/widgets/buttons/app_button.dart';
 import '../../core/widgets/feedback/app_toast.dart';
 import '../auth/delete_account_confirmation_sheet.dart';
 import '../auth/logout_confirmation_sheet.dart';
+import '../loyalty/providers.dart';
 import '../notifications/data/notifications_providers.dart';
 import 'models/account_models.dart';
 import 'widgets/account_menu_tile.dart';
@@ -151,6 +152,15 @@ class _AuthAccountBody extends ConsumerWidget {
                   ).pushNamed(AppRoutes.shopVerification),
                 ),
                 Divider(height: 1, color: AppPalette.of(context).borderLight),
+                if (ref.watch(loyaltyProvider).value?.isActive == true) ...[
+                  AccountMenuTile(
+                    icon: Icons.card_giftcard_outlined,
+                    label: 'Rewards',
+                    onTap: () =>
+                        Navigator.of(context).pushNamed(AppRoutes.rewards),
+                  ),
+                  Divider(height: 1, color: AppPalette.of(context).borderLight),
+                ],
                 AccountMenuTile(
                   icon: Icons.lock_outline,
                   label: 'Change Password',

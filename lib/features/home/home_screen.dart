@@ -12,6 +12,8 @@ import '../../core/widgets/buttons/app_button.dart';
 import '../../core/widgets/feedback/app_toast.dart';
 import '../cart/cart_controller.dart';
 import '../cart/widgets/product_quantity_sheet.dart';
+import '../loyalty/loyalty_balance_card.dart';
+import '../loyalty/providers.dart';
 import 'data/home_feed_controller.dart';
 import 'home_link_navigator.dart';
 import 'models/home_models.dart';
@@ -45,6 +47,7 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class HomeScreenState extends ConsumerState<HomeScreen> {
   Future<void> refresh() {
+    ref.invalidate(loyaltySummaryProvider);
     return ref.read(homeFeedControllerProvider.notifier).refresh();
   }
 
@@ -217,19 +220,21 @@ class HomeScreenState extends ConsumerState<HomeScreen> {
       },
     );
 
-    if (!switchOn || !unverifiedShop) return content;
+    // Always a Column, so the feed keeps its state when a banner appears.
     return Column(
       children: [
-        Material(
-          color: AppPalette.of(context).surface,
-          child: ListTile(
-            leading: const Icon(Icons.storefront_outlined),
-            title: const Text('Verify to get shop rates'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () =>
-                Navigator.of(context).pushNamed(AppRoutes.shopVerification),
+        if (switchOn && unverifiedShop)
+          Material(
+            color: AppPalette.of(context).surface,
+            child: ListTile(
+              leading: const Icon(Icons.storefront_outlined),
+              title: const Text('Verify to get shop rates'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () =>
+                  Navigator.of(context).pushNamed(AppRoutes.shopVerification),
+            ),
           ),
-        ),
+        if (!widget.isGuest) const LoyaltyBalanceCard(),
         Expanded(child: content),
       ],
     );

@@ -13,6 +13,7 @@ import '../../core/widgets/navigation/app_top_bar.dart';
 import '../cart/models/cart_models.dart';
 import '../checkout/models/checkout_models.dart';
 import '../checkout/widgets/payment_brand_badge.dart';
+import '../loyalty/providers.dart';
 import 'data/orders_api.dart';
 import 'data/orders_providers.dart';
 import 'models/order_models.dart';
@@ -147,6 +148,8 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
     try {
       final updated = await ref.read(ordersApiProvider).cancelOrder(id);
       if (!mounted) return;
+      // Cancelling returns any redeemed points.
+      ref.invalidate(loyaltySummaryProvider);
       AppToast.success(
         context,
         title: 'Order cancelled',
@@ -276,6 +279,12 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                 _PaymentCard(detail: detail),
                 const SizedBox(height: AppSpacing.lg),
                 _PricingCard(detail: detail),
+                if (detail.pointsEarned > 0 ||
+                    detail.pointsRedeemed > 0 ||
+                    detail.giftName != null) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  _PointsCard(detail: detail),
+                ],
                 if (detail.timeline.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.lg),
                   _TimelineCard(events: detail.timeline),
@@ -716,6 +725,45 @@ class _PaymentCard extends StatelessWidget {
   }
 }
 
+class _PointsCard extends StatelessWidget {
+  const _PointsCard({required this.detail});
+
+  final OrderDetail detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final returned =
+        detail.fulfillment == FulfillmentStatus.cancelled ||
+        detail.fulfillment == FulfillmentStatus.outOfStock;
+    final style = AppTypography.bodyRegular(
+      color: AppPalette.of(context).textInk,
+    );
+    return _SectionCard(
+      title: 'Loyalty points',
+      icon: Icons.stars_outlined,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (detail.pointsEarned > 0)
+            Text('Points earned: ${detail.pointsEarned}', style: style),
+          if (detail.pointsRedeemed > 0)
+            Text(
+              'Points used: ${detail.pointsRedeemed}'
+              '${returned ? ' (returned)' : ''}',
+              style: style,
+            ),
+          if (detail.giftName != null)
+            Text(
+              'Free gift: ${detail.giftName}'
+              '${returned ? ' (cancelled)' : ''}',
+              style: style,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _PricingCard extends StatelessWidget {
   const _PricingCard({required this.detail});
 
@@ -741,7 +789,7 @@ class _PricingCard extends StatelessWidget {
             const SizedBox(height: AppSpacing.sm),
             _row(
               context,
-              'Discount',
+              detail.pointsRedeemed > 0 ? 'Points discount' : 'Discount',
               '- ${formatRs(detail.discountAmount)}',
               valueColor: AppPalette.of(context).brandDark,
             ),

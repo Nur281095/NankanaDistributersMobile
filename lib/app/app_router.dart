@@ -30,6 +30,7 @@ import '../features/checkout/screens/payment_pending_screen.dart';
 import '../features/checkout/screens/payment_success_screen.dart';
 import '../features/checkout/screens/payment_webview_screen.dart';
 import '../features/home/home_shell.dart';
+import '../features/loyalty/rewards_screen.dart';
 import '../features/notifications/notifications_screen.dart';
 import '../features/notifications/notification_preferences_screen.dart';
 import '../features/orders/order_detail_screen.dart';
@@ -240,6 +241,11 @@ Route<dynamic>? onGenerateAppRoute(RouteSettings settings) {
     case AppRoutes.shopVerification:
       return MaterialPageRoute(
         builder: (_) => const ShopVerificationScreen(),
+        settings: settings,
+      );
+    case AppRoutes.rewards:
+      return MaterialPageRoute(
+        builder: (_) => const RewardsScreen(),
         settings: settings,
       );
     case AppRoutes.pushNotificationFlow:

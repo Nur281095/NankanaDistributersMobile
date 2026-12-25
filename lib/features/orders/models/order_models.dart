@@ -7,45 +7,52 @@ extension OrderListTabX on OrderListTab {
   String get apiValue => name;
 
   String get label => switch (this) {
-        OrderListTab.current => 'Current',
-        OrderListTab.delivered => 'Delivered',
-        OrderListTab.cancelled => 'Cancelled',
-      };
+    OrderListTab.current => 'Current',
+    OrderListTab.delivered => 'Delivered',
+    OrderListTab.cancelled => 'Cancelled',
+  };
 }
 
-enum FulfillmentStatus { received, packed, onWay, delivered, cancelled, outOfStock }
+enum FulfillmentStatus {
+  received,
+  packed,
+  onWay,
+  delivered,
+  cancelled,
+  outOfStock,
+}
 
 extension FulfillmentStatusX on FulfillmentStatus {
   String get label => switch (this) {
-        FulfillmentStatus.received => 'Just placed',
-        FulfillmentStatus.packed => 'In progress',
-        FulfillmentStatus.onWay => 'On way',
-        FulfillmentStatus.delivered => 'Delivered',
-        FulfillmentStatus.cancelled => 'Cancelled',
-        FulfillmentStatus.outOfStock => 'Out of stock',
-      };
+    FulfillmentStatus.received => 'Just placed',
+    FulfillmentStatus.packed => 'In progress',
+    FulfillmentStatus.onWay => 'On way',
+    FulfillmentStatus.delivered => 'Delivered',
+    FulfillmentStatus.cancelled => 'Cancelled',
+    FulfillmentStatus.outOfStock => 'Out of stock',
+  };
 
   /// Short label used inside the fixed-width [OrderStatusStepper] steps.
   String get shortLabel => switch (this) {
-        FulfillmentStatus.received => 'Placed',
-        FulfillmentStatus.packed => 'Progress',
-        FulfillmentStatus.onWay => 'On way',
-        FulfillmentStatus.delivered => 'Delivered',
-        FulfillmentStatus.cancelled => 'Cancelled',
-        FulfillmentStatus.outOfStock => 'No stock',
-      };
+    FulfillmentStatus.received => 'Placed',
+    FulfillmentStatus.packed => 'Progress',
+    FulfillmentStatus.onWay => 'On way',
+    FulfillmentStatus.delivered => 'Delivered',
+    FulfillmentStatus.cancelled => 'Cancelled',
+    FulfillmentStatus.outOfStock => 'No stock',
+  };
 }
 
 enum PaymentChipStatus { pending, paid, failed, codPending, refunded }
 
 extension PaymentChipStatusX on PaymentChipStatus {
   String get label => switch (this) {
-        PaymentChipStatus.pending => 'Pending',
-        PaymentChipStatus.paid => 'Paid',
-        PaymentChipStatus.failed => 'Failed',
-        PaymentChipStatus.codPending => 'COD pending',
-        PaymentChipStatus.refunded => 'Refunded',
-      };
+    PaymentChipStatus.pending => 'Pending',
+    PaymentChipStatus.paid => 'Paid',
+    PaymentChipStatus.failed => 'Failed',
+    PaymentChipStatus.codPending => 'COD pending',
+    PaymentChipStatus.refunded => 'Refunded',
+  };
 }
 
 class OrderSummary {
@@ -148,6 +155,9 @@ class OrderDetail {
     required this.timeline,
     required this.canCancel,
     this.discountAmount = 0,
+    this.pointsEarned = 0,
+    this.pointsRedeemed = 0,
+    this.giftName,
     this.cancellationDeadline,
     this.cancelCountdownLabel = '',
   });
@@ -181,6 +191,13 @@ class OrderDetail {
   /// `0` renders as `Free`.
   final num deliveryFee;
   final num discountAmount;
+
+  /// What the order holds now; 0 until delivered.
+  final int pointsEarned;
+
+  /// Kept on cancelled orders although the points were returned.
+  final int pointsRedeemed;
+  final String? giftName;
   final num tax;
   final num taxPercent;
   final num grandTotal;
@@ -218,6 +235,9 @@ class OrderDetail {
       subtotal: subtotal,
       deliveryFee: deliveryFee,
       discountAmount: discountAmount,
+      pointsEarned: pointsEarned,
+      pointsRedeemed: pointsRedeemed,
+      giftName: giftName,
       tax: tax,
       taxPercent: taxPercent,
       grandTotal: grandTotal,
