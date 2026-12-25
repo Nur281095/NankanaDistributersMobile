@@ -37,6 +37,10 @@ class CartController extends ChangeNotifier {
   final double Function() _taxPercent;
 
   final List<CartLine> _items = [];
+
+  /// Guest lines still to be merged into the server cart.
+  final List<CartLine> _unsynced = [];
+  Future<String?>? _merging;
   CartDemoMode _demoMode = CartDemoMode.empty;
   bool _syncing = false;
   String? _syncError;
@@ -203,6 +207,7 @@ class CartController extends ChangeNotifier {
 
   void resetLocal() {
     _items.clear();
+    _unsynced.clear();
     _demoMode = CartDemoMode.empty;
     _clearServerTotals();
     _syncError = null;
@@ -220,20 +225,20 @@ class CartController extends ChangeNotifier {
     _syncError = null;
     notifyListeners();
 
+    final mergeError = await _mergeUnsynced();
     try {
       final snapshot = await api.fetchCart();
       _applySnapshot(snapshot);
-      _syncing = false;
-      notifyListeners();
+      _syncError = mergeError;
     } on ApiException catch (error) {
-      _syncing = false;
+      _showUnsyncedOnly();
       _syncError = error.displayMessage;
-      notifyListeners();
     } catch (_) {
-      _syncing = false;
+      _showUnsyncedOnly();
       _syncError = 'Could not load cart. Please try again.';
-      notifyListeners();
     }
+    _syncing = false;
+    notifyListeners();
   }
 
   /// Drops cached server prices after the account or its verification changes.
@@ -246,36 +251,72 @@ class CartController extends ChangeNotifier {
     await refresh();
   }
 
-  /// Merge any guest-local lines into the server cart, then refresh.
+  /// Merge any guest-local lines into the server cart, then refresh. Lines the
+  /// server does not accept stay in the cart and are retried on refresh.
   Future<void> onAuthenticated() async {
-    final api = _api;
-    if (api == null || !_isAuthenticated()) return;
-
-    final pending = List<CartLine>.from(_items);
-    _syncing = true;
-    _syncError = null;
-    notifyListeners();
-
-    try {
-      for (final line in pending) {
-        if (line.quantity <= 0) continue;
-        await api.addItem(productId: line.productId, quantity: line.quantity);
+    if (!usesServer) return;
+    for (final line in _items) {
+      if (line.id.startsWith('local-') && line.quantity > 0) {
+        _dropUnsynced(line.productId);
+        _unsynced.add(line);
       }
-      final snapshot = await api.fetchCart();
-      _applySnapshot(snapshot);
-      _syncing = false;
-      notifyListeners();
-    } on ApiException catch (error) {
-      _syncing = false;
-      _syncError = error.displayMessage;
-      notifyListeners();
-      await refresh();
-    } catch (_) {
-      _syncing = false;
-      _syncError = 'Could not sync cart. Please try again.';
-      notifyListeners();
-      await refresh();
     }
+    await refresh();
+  }
+
+  /// Shared so that overlapping refreshes never add the same line twice.
+  Future<String?> _mergeUnsynced() {
+    if (_unsynced.isEmpty) return Future.value();
+    return _merging ??= _addUnsynced().whenComplete(() => _merging = null);
+  }
+
+  /// Returns the last failure; one rejected line does not stop the others.
+  Future<String?> _addUnsynced() async {
+    String? failure;
+    for (final line in List<CartLine>.from(_unsynced)) {
+      // Removed or cleared while earlier lines were being sent.
+      if (!_unsynced.contains(line)) continue;
+      try {
+        await _api!.addItem(productId: line.productId, quantity: line.quantity);
+        _unsynced.remove(line);
+      } on ApiException catch (error) {
+        failure = error.displayMessage;
+      } catch (_) {
+        failure = 'Could not sync cart. Please try again.';
+      }
+    }
+    return failure;
+  }
+
+  void _dropUnsynced(String productId) {
+    _unsynced.removeWhere((line) => line.productId == productId);
+  }
+
+  CartLine? _unsyncedLine(String productId) {
+    for (final line in _unsynced) {
+      if (line.productId == productId) return line;
+    }
+    return null;
+  }
+
+  Iterable<CartLine> _notAddedLines(Iterable<CartLine> serverLines) {
+    final onServer = {for (final line in serverLines) line.productId};
+    return [
+      for (final line in _unsynced)
+        if (!onServer.contains(line.productId))
+          line.copyWith(status: CartLineStatus.notAdded),
+    ];
+  }
+
+  void _showUnsyncedOnly() {
+    if (_unsynced.isEmpty && !_items.any((i) => i.id.startsWith('local-'))) {
+      return;
+    }
+    _items
+      ..clear()
+      ..addAll(_notAddedLines(const []));
+    _clearServerTotals();
+    _syncDemoMode();
   }
 
   Future<void> clear() async {
@@ -285,6 +326,7 @@ class CartController extends ChangeNotifier {
     }
     final api = _api;
     if (api == null) return;
+    _unsynced.clear();
     try {
       final snapshot = await api.clearCart();
       _applySnapshot(snapshot);
@@ -333,7 +375,14 @@ class CartController extends ChangeNotifier {
     }
 
     final api = _api!;
-    final existing = _lineForProduct(productId);
+    var existing = _lineForProduct(productId);
+    if (existing?.isNotAdded == true) {
+      if (nextQty <= 0) {
+        _removeNotAdded(productId);
+        return null;
+      }
+      existing = null;
+    }
     try {
       if (nextQty <= 0) {
         if (existing == null) return null;
@@ -352,6 +401,7 @@ class CartController extends ChangeNotifier {
       } else {
         snapshot = await api.addItem(productId: productId, quantity: nextQty);
       }
+      _dropUnsynced(productId);
       _applySnapshot(snapshot);
       notifyListeners();
       return null;
@@ -395,7 +445,13 @@ class CartController extends ChangeNotifier {
       if (maxStock != null && current + 1 > maxStock) {
         return 'Only $maxStock pieces of $name are available.';
       }
-      final snapshot = await _api!.addItem(productId: productId, quantity: 1);
+      // A line that never reached the server is sent in full.
+      final waiting = _unsyncedLine(productId)?.quantity ?? 0;
+      final snapshot = await _api!.addItem(
+        productId: productId,
+        quantity: waiting + 1,
+      );
+      _dropUnsynced(productId);
       _applySnapshot(snapshot);
       notifyListeners();
       return null;
@@ -421,6 +477,11 @@ class CartController extends ChangeNotifier {
         sku: existing.sku,
         maxStock: existing.availableStock,
       );
+      return;
+    }
+
+    if (existing.isNotAdded) {
+      if (next <= 0) _removeNotAdded(productId);
       return;
     }
 
@@ -473,6 +534,11 @@ class CartController extends ChangeNotifier {
       return;
     }
 
+    if (_items[index].isNotAdded) {
+      _removeNotAdded(_items[index].productId);
+      return;
+    }
+
     try {
       final snapshot = await _api!.removeItem(lineId);
       _applySnapshot(snapshot);
@@ -483,10 +549,18 @@ class CartController extends ChangeNotifier {
     }
   }
 
+  void _removeNotAdded(String productId) {
+    _dropUnsynced(productId);
+    _items.removeWhere((i) => i.productId == productId && i.isNotAdded);
+    _syncDemoMode();
+    notifyListeners();
+  }
+
   void _applySnapshot(CartSnapshot snapshot) {
     _items
       ..clear()
-      ..addAll(snapshot.items);
+      ..addAll(snapshot.items)
+      ..addAll(_notAddedLines(snapshot.items));
     _serverSubtotal = snapshot.subtotal;
     _serverDeliveryCharges = snapshot.deliveryCharges;
     _serverTaxPercent = snapshot.taxPercent;

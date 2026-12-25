@@ -59,12 +59,13 @@ class CartScreen extends StatelessWidget {
     }
     final navigator = Navigator.of(context);
     final container = ProviderScope.containerOf(context, listen: false);
+    final session = container.read(sessionControllerProvider);
+    if (isGuest || !session.isAuthenticated) {
+      final route = await _askToSignIn(context);
+      if (route != null) await navigator.pushNamed(route);
+      return;
+    }
     if (container.read(appSettingsProvider)?.shopVerificationRequired == true) {
-      final session = container.read(sessionControllerProvider);
-      if (!session.isAuthenticated) {
-        await navigator.pushNamed(AppRoutes.login);
-        return;
-      }
       if (_checkingShop) return;
       _checkingShop = true;
       var user = session.user;
@@ -83,9 +84,30 @@ class CartScreen extends StatelessWidget {
         return;
       }
     }
-    await navigator.pushNamed(
-      AppRoutes.checkout,
-      arguments: {'isGuest': isGuest},
+    await navigator.pushNamed(AppRoutes.checkout);
+  }
+
+  /// Returns the route to open, or null when the guest keeps browsing.
+  Future<String?> _askToSignIn(BuildContext context) {
+    return showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Sign in to order'),
+        content: const Text(
+          'Sign in, or create a Shop or Customer account, to place your '
+          'order. Your cart will be kept.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(AppRoutes.register),
+            child: const Text('Create account'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(AppRoutes.login),
+            child: const Text('Sign in'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -284,7 +306,8 @@ class _StockErrorsBody extends StatelessWidget {
             CartLineItemCard(
               line: cart.items[i],
               compact: false,
-              onIncrement: cart.items[i].isUnavailable
+              onIncrement:
+                  cart.items[i].isUnavailable || cart.items[i].isNotAdded
                   ? null
                   : () => onBump(cart.items[i], 1),
               onDecrement: cart.items[i].isUnavailable

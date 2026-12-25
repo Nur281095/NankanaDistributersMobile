@@ -387,5 +387,54 @@ void main() {
         expect(adapter.history, isEmpty);
       },
     );
+
+    test('a rejected guest line is kept and the others still merge', () async {
+      authenticated = false;
+      final cart = CartController(
+        api: api,
+        isAuthenticated: () => authenticated,
+      );
+      for (final id in ['7', '42']) {
+        await cart.incrementProduct(
+          productId: id,
+          name: 'Item $id',
+          unitPrice: 799,
+          imageAsset: 'x',
+        );
+      }
+
+      adapter.onPost(
+        ApiEndpoints.cartItems,
+        (server) =>
+            server.reply(422, {'success': false, 'message': 'Out of stock'}),
+        data: {'product_id': 7, 'quantity': 1},
+      );
+      final merged = serverCart(
+        subtotal: '799.00',
+        deliveryCharges: '0.00',
+        grandTotal: '799.00',
+        freeDeliveryApplied: false,
+        quantity: 1,
+      );
+      adapter.onPost(
+        ApiEndpoints.cartItems,
+        (server) => server.reply(201, merged),
+        data: {'product_id': 42, 'quantity': 1},
+      );
+      adapter.onGet(ApiEndpoints.cart, (server) => server.reply(200, merged));
+
+      authenticated = true;
+      await cart.onAuthenticated();
+
+      expect(cart.quantityFor('42'), 1);
+      expect(cart.quantityFor('7'), 1);
+      expect(cart.items.last.status, CartLineStatus.notAdded);
+      expect(cart.hasBlockingErrors, isTrue);
+      expect(cart.syncError, 'Out of stock');
+
+      await cart.removeLine('local-7');
+      expect(cart.quantityFor('7'), 0);
+      expect(cart.hasBlockingErrors, isFalse);
+    });
   });
 }

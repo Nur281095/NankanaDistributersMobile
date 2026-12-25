@@ -1,19 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_routes.dart';
-import '../../core/settings/app_settings_controller.dart';
 import '../../core/theme/theme.dart';
 import '../../core/widgets/buttons/app_button.dart';
 
 /// Welcome & Guest Entry — Figma `1:252`.
-class WelcomeScreen extends ConsumerWidget {
+class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final verificationRequired =
-        ref.watch(appSettingsProvider)?.shopVerificationRequired == true;
+  Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppPalette.of(context).pageBackgroundCool,
       body: Column(
@@ -155,11 +151,8 @@ class WelcomeScreen extends ConsumerWidget {
                               const SizedBox(width: AppSpacing.sm),
                               Expanded(
                                 child: Text(
-                                  verificationRequired
-                                      ? 'Guests can browse. Ordering needs an '
-                                            'account with a verified shop.'
-                                      : 'Guests can browse. Create an account to '
-                                            'keep your order history.',
+                                  'Guests can browse and add to cart. Sign in '
+                                  'or create an account to order.',
                                   style: AppTypography.bodyRegular(
                                     color: AppPalette.of(context).textSecondary,
                                   ).copyWith(height: 22.75 / 14),

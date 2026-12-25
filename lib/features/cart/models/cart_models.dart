@@ -1,7 +1,8 @@
 /// Cart domain models for Phase 4 (filled / empty / stock-error UI).
 library;
 
-enum CartLineStatus { ok, limitedStock, unavailable }
+/// `notAdded`: a guest line the server cart has not accepted yet.
+enum CartLineStatus { ok, limitedStock, unavailable, notAdded }
 
 /// Demo scenarios for Cart tab QA (Account preview actions).
 enum CartDemoMode { empty, filled, stockErrors }
@@ -41,9 +42,10 @@ class CartLine {
 
   bool get isUnavailable => status == CartLineStatus.unavailable;
 
-  bool get hasStockIssue =>
-      status == CartLineStatus.limitedStock ||
-      status == CartLineStatus.unavailable;
+  bool get isNotAdded => status == CartLineStatus.notAdded;
+
+  /// Anything that must be fixed or removed before checkout.
+  bool get hasStockIssue => status != CartLineStatus.ok;
 
   bool get hasPackOption => itemsPerCarton != null && itemsPerCarton! >= 2;
 

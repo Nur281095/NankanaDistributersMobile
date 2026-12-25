@@ -293,6 +293,15 @@ class CartLineItemCard extends StatelessWidget {
               ),
             ),
           ],
+          if (line.isNotAdded) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Not added to your cart yet. Pull down to retry, or remove it.',
+              style: AppTypography.caption(
+                color: AppPalette.of(context).danger,
+              ).copyWith(fontWeight: FontWeight.w500),
+            ),
+          ],
           if (limited && line.availableStock != null) ...[
             const SizedBox(height: AppSpacing.sm),
             Row(

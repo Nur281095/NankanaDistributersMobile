@@ -297,8 +297,8 @@ class _GuestAccountBody extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
-                  'Sign in to save addresses, track orders, and unlock '
-                  'wholesale pricing across the app.',
+                  'Sign in or create an account to order, save addresses, '
+                  'and track your orders.',
                   style: AppTypography.bodyRegular(
                     color: AppPalette.of(context).textSecondary,
                   ),

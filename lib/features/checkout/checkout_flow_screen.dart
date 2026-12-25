@@ -4,18 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_routes.dart';
+import '../../core/auth/session_controller.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/network/error_presenter.dart';
 import '../../core/settings/app_settings_controller.dart';
 import '../../core/theme/theme.dart';
-import '../../core/utils/phone_validation.dart';
 import '../../core/widgets/buttons/app_button.dart';
 import '../../core/widgets/feedback/app_toast.dart';
 import '../../core/widgets/media/app_image.dart';
 import '../../core/widgets/navigation/app_top_bar.dart';
 import '../account/data/address_providers.dart';
 import '../account/models/account_models.dart';
-import '../auth/widgets/auth_text_field.dart';
 import '../cart/cart_controller.dart';
 import '../cart/models/cart_models.dart';
 import 'data/checkout_api.dart';
@@ -29,16 +28,10 @@ import 'widgets/payment_method_card.dart';
 
 /// 3-step checkout — Delivery → Payment → Review (Figma Phase 5).
 class CheckoutFlowScreen extends ConsumerStatefulWidget {
-  const CheckoutFlowScreen({super.key, this.isGuest = false});
+  const CheckoutFlowScreen({super.key});
 
-  final bool isGuest;
-
-  static CheckoutFlowScreen fromArgs(Object? args) {
-    if (args is Map) {
-      return CheckoutFlowScreen(isGuest: args['isGuest'] == true);
-    }
-    return CheckoutFlowScreen(isGuest: args == true);
-  }
+  static CheckoutFlowScreen fromArgs(Object? args) =>
+      const CheckoutFlowScreen();
 
   @override
   ConsumerState<CheckoutFlowScreen> createState() => _CheckoutFlowScreenState();
@@ -55,21 +48,12 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
   List<CheckoutAddress> _addresses = const [];
   CheckoutSummary? _summary;
 
-  final _guest = GuestDeliveryForm();
-  final _nameCtrl = TextEditingController();
-  final _phoneCtrl = TextEditingController();
-  final _emailCtrl = TextEditingController();
-  final _streetCtrl = TextEditingController();
-  final _cityCtrl = TextEditingController();
-  final _areaCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
-
-  bool _attemptedGuestSubmit = false;
 
   @override
   void initState() {
     super.initState();
-    if (!widget.isGuest) {
+    if (ref.read(sessionControllerProvider).isAuthenticated) {
       _loadingAddresses = true;
       _loadAddresses();
     }
@@ -77,26 +61,11 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
 
   @override
   void dispose() {
-    _nameCtrl.dispose();
-    _phoneCtrl.dispose();
-    _emailCtrl.dispose();
-    _streetCtrl.dispose();
-    _cityCtrl.dispose();
-    _areaCtrl.dispose();
     _notesCtrl.dispose();
     super.dispose();
   }
 
   List<PaymentMethod> get _availablePayments {
-    // Online initiate requires auth — guests are COD-only.
-    if (widget.isGuest) {
-      final settings = ref.watch(appSettingsProvider);
-      if (settings == null || settings.codEnabled) {
-        return const [PaymentMethod.cod];
-      }
-      return const [];
-    }
-
     final settings = ref.watch(appSettingsProvider);
     if (settings == null) return PaymentMethod.values;
     return [
@@ -149,51 +118,8 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
     );
   }
 
-  void _syncGuestFromFields() {
-    _guest
-      ..fullName = _nameCtrl.text
-      ..phone = _phoneCtrl.text
-      ..email = _emailCtrl.text
-      ..street = _streetCtrl.text
-      ..city = _cityCtrl.text
-      ..area = _areaCtrl.text;
-  }
-
-  bool get _canContinueDelivery {
-    if (widget.isGuest) {
-      _syncGuestFromFields();
-      return _guest.fullName.trim().isNotEmpty &&
-          isValidPakistanPhone(_guest.phone) &&
-          _guest.street.trim().isNotEmpty;
-    }
-    return _selectedAddressId.isNotEmpty;
-  }
-
   CheckoutRequest _buildRequest() {
-    _syncGuestFromFields();
     final notes = _notesCtrl.text.trim();
-    if (widget.isGuest) {
-      final cart = CartScope.maybeOf(context);
-      final items = [
-        for (final line in cart?.items ?? const <CartLine>[])
-          if (line.status != CartLineStatus.unavailable)
-            CheckoutGuestItem(
-              productId: line.productId,
-              quantity: line.quantity,
-            ),
-      ];
-      return CheckoutRequest.guest(
-        paymentMethod: _payment,
-        name: _guest.fullName,
-        phone: _guest.phone,
-        email: _guest.email,
-        address: _guest.street,
-        city: _guest.city,
-        area: _guest.area,
-        notes: notes.isEmpty ? null : notes,
-        items: items,
-      );
-    }
     return CheckoutRequest.authenticated(
       paymentMethod: _payment,
       addressId: _selectedAddressId,
@@ -224,6 +150,9 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
         title: 'Checkout unavailable',
         message: presentApiError(error),
       );
+      if (error is ApiException && error.code == 'login_required') {
+        _recoverFromOrderError(error.code);
+      }
       return false;
     }
   }
@@ -231,19 +160,7 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
   Future<void> _goNext() async {
     switch (_step) {
       case CheckoutStep.delivery:
-        if (widget.isGuest) {
-          setState(() => _attemptedGuestSubmit = true);
-          if (!_canContinueDelivery) {
-            AppToast.warning(
-              context,
-              title: 'Missing details',
-              message:
-                  'Please fill required delivery fields '
-                  '(phone must be 03XXXXXXXXX).',
-            );
-            return;
-          }
-        } else if (_selectedAddressId.isEmpty) {
+        if (_selectedAddressId.isEmpty) {
           AppToast.warning(
             context,
             title: 'Select address',
@@ -304,11 +221,7 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
           .placeOrder(_buildRequest());
       if (!mounted) return;
 
-      if (widget.isGuest) {
-        await cart?.clear();
-      } else {
-        await cart?.refresh();
-      }
+      await cart?.refresh();
 
       if (!mounted) return;
       setState(() => _placing = false);
@@ -340,7 +253,7 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
         arguments: {
           'orderNumber': orderNumber,
           'orderId': orderId,
-          'isGuest': widget.isGuest,
+          'isGuest': false,
           'isCod': true,
         },
       );
@@ -366,11 +279,7 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
         if (ref.read(appSettingsProvider)?.shopVerificationRequired != true) {
           return;
         }
-        unawaited(
-          nav.pushNamed(
-            widget.isGuest ? AppRoutes.login : AppRoutes.shopVerification,
-          ),
-        );
+        unawaited(nav.pushNamed(AppRoutes.shopVerification));
       case 'location_required':
         unawaited(
           nav.pushNamed(
@@ -400,14 +309,28 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
   };
 
   AppButtonVariant get _ctaVariant => switch (_step) {
-    CheckoutStep.delivery =>
-      widget.isGuest ? AppButtonVariant.primary : AppButtonVariant.brandFilled,
+    CheckoutStep.delivery => AppButtonVariant.brandFilled,
     CheckoutStep.payment => AppButtonVariant.primary,
     CheckoutStep.review => AppButtonVariant.brandFilled,
   };
 
   @override
   Widget build(BuildContext context) {
+    if (!ref.watch(sessionControllerProvider).isAuthenticated) {
+      return Scaffold(
+        backgroundColor: AppPalette.of(context).pageBackgroundCool,
+        appBar: const AppBackTopBar(title: 'Checkout'),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: AppButton(
+              label: 'Sign in to order',
+              onPressed: () => Navigator.of(context).pushNamed(AppRoutes.login),
+            ),
+          ),
+        ),
+      );
+    }
     final cart = CartScope.maybeOf(context);
     final cartLines = CheckoutMockData.linesFromCart(cart?.items ?? const []);
     final cartImageByProductId = <String, String>{
@@ -455,7 +378,6 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
           Expanded(
             child: switch (_step) {
               CheckoutStep.delivery => _DeliveryStep(
-                isGuest: widget.isGuest,
                 selectedAddressId: _selectedAddressId,
                 addresses: _addresses,
                 loadingAddresses: _loadingAddresses,
@@ -475,13 +397,6 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
                   if (!mounted) return;
                   await _loadAddresses();
                 },
-                attemptedSubmit: _attemptedGuestSubmit,
-                nameCtrl: _nameCtrl,
-                phoneCtrl: _phoneCtrl,
-                emailCtrl: _emailCtrl,
-                streetCtrl: _streetCtrl,
-                cityCtrl: _cityCtrl,
-                areaCtrl: _areaCtrl,
               ),
               CheckoutStep.payment => _PaymentStep(
                 selected: _payment,
@@ -494,9 +409,7 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
                 _loadingSummary || _summary == null
                     ? const Center(child: CircularProgressIndicator())
                     : _ReviewStep(
-                        isGuest: widget.isGuest,
-                        address: widget.isGuest ? null : selectedAddress,
-                        guest: widget.isGuest ? _guest : null,
+                        address: selectedAddress,
                         payment: _payment,
                         lines: lines,
                         totals: totals!,
@@ -515,9 +428,7 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
             isLoading: busy,
             onPressed: busy
                 ? null
-                : (_step == CheckoutStep.delivery &&
-                          !widget.isGuest &&
-                          !_canContinueDelivery
+                : (_step == CheckoutStep.delivery && !_canContinueDelivery
                       ? null
                       : (_step == CheckoutStep.review &&
                                 (totals == null || !totals.minOrderMet)
@@ -534,7 +445,6 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
 
 class _DeliveryStep extends StatelessWidget {
   const _DeliveryStep({
-    required this.isGuest,
     required this.selectedAddressId,
     required this.addresses,
     required this.loadingAddresses,
@@ -543,16 +453,8 @@ class _DeliveryStep extends StatelessWidget {
     required this.onSelectAddress,
     required this.onManageAddresses,
     required this.onAddAddress,
-    required this.attemptedSubmit,
-    required this.nameCtrl,
-    required this.phoneCtrl,
-    required this.emailCtrl,
-    required this.streetCtrl,
-    required this.cityCtrl,
-    required this.areaCtrl,
   });
 
-  final bool isGuest;
   final String selectedAddressId;
   final List<CheckoutAddress> addresses;
   final bool loadingAddresses;
@@ -561,13 +463,6 @@ class _DeliveryStep extends StatelessWidget {
   final ValueChanged<String> onSelectAddress;
   final VoidCallback onManageAddresses;
   final VoidCallback onAddAddress;
-  final bool attemptedSubmit;
-  final TextEditingController nameCtrl;
-  final TextEditingController phoneCtrl;
-  final TextEditingController emailCtrl;
-  final TextEditingController streetCtrl;
-  final TextEditingController cityCtrl;
-  final TextEditingController areaCtrl;
 
   @override
   Widget build(BuildContext context) {
@@ -575,27 +470,16 @@ class _DeliveryStep extends StatelessWidget {
       padding: EdgeInsets.zero,
       children: [
         const CheckoutStepper(current: CheckoutStep.delivery),
-        if (isGuest)
-          _GuestDeliveryForm(
-            attemptedSubmit: attemptedSubmit,
-            nameCtrl: nameCtrl,
-            phoneCtrl: phoneCtrl,
-            emailCtrl: emailCtrl,
-            streetCtrl: streetCtrl,
-            cityCtrl: cityCtrl,
-            areaCtrl: areaCtrl,
-          )
-        else
-          _AuthDeliveryBody(
-            selectedAddressId: selectedAddressId,
-            addresses: addresses,
-            loading: loadingAddresses,
-            error: addressError,
-            onRetry: onRetryAddresses,
-            onSelectAddress: onSelectAddress,
-            onManageAddresses: onManageAddresses,
-            onAddAddress: onAddAddress,
-          ),
+        _AuthDeliveryBody(
+          selectedAddressId: selectedAddressId,
+          addresses: addresses,
+          loading: loadingAddresses,
+          error: addressError,
+          onRetry: onRetryAddresses,
+          onSelectAddress: onSelectAddress,
+          onManageAddresses: onManageAddresses,
+          onAddAddress: onAddAddress,
+        ),
         const SizedBox(height: AppSpacing.xl),
       ],
     );
@@ -763,163 +647,6 @@ class _AuthDeliveryBody extends StatelessWidget {
   }
 }
 
-class _GuestDeliveryForm extends StatelessWidget {
-  const _GuestDeliveryForm({
-    required this.attemptedSubmit,
-    required this.nameCtrl,
-    required this.phoneCtrl,
-    required this.emailCtrl,
-    required this.streetCtrl,
-    required this.cityCtrl,
-    required this.areaCtrl,
-  });
-
-  final bool attemptedSubmit;
-  final TextEditingController nameCtrl;
-  final TextEditingController phoneCtrl;
-  final TextEditingController emailCtrl;
-  final TextEditingController streetCtrl;
-  final TextEditingController cityCtrl;
-  final TextEditingController areaCtrl;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.lg + 1),
-            decoration: BoxDecoration(
-              color: AppPalette.of(context).surfaceMuted,
-              borderRadius: AppRadius.smRadius,
-              border: Border.all(color: AppPalette.of(context).borderDefault),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.info_outline,
-                  size: 18,
-                  color: AppPalette.of(context).brandPrimary,
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Text(
-                    'Save your order number as guest history is unavailable.',
-                    style: AppTypography.bodyRegular(
-                      color: AppPalette.of(context).textSecondary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          _SectionTitle('Guest Information'),
-          const SizedBox(height: AppSpacing.lg),
-          AuthTextField(
-            label: 'Full Name',
-            requiredMark: true,
-            controller: nameCtrl,
-            hintText: 'e.g. John Doe',
-            hasError: attemptedSubmit && nameCtrl.text.trim().isEmpty,
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          AuthTextField(
-            label: 'Phone Number',
-            requiredMark: true,
-            controller: phoneCtrl,
-            hintText: '3XXXXXXXXX',
-            keyboardType: TextInputType.phone,
-            leadingIcon: null,
-            helperText: 'Format: 03XXXXXXXXX (excluding leading zero)',
-            hasError: attemptedSubmit && phoneCtrl.text.trim().length < 10,
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          AuthTextField(
-            label: 'Email Address (Optional)',
-            controller: emailCtrl,
-            hintText: 'receipts@example.com',
-            keyboardType: TextInputType.emailAddress,
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          _SectionTitle('Delivery Address'),
-          const SizedBox(height: AppSpacing.lg),
-          AuthTextField(
-            label: 'Street Address',
-            requiredMark: true,
-            controller: streetCtrl,
-            hintText: 'Shop/House No, Street name',
-            hasError: attemptedSubmit && streetCtrl.text.trim().isEmpty,
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          // Overflow-safe: stack City/Area on very narrow widths.
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final stack = constraints.maxWidth < 340;
-              final city = AuthTextField(
-                label: 'City (Optional)',
-                controller: cityCtrl,
-                hintText: 'e.g. Karachi',
-              );
-              final area = AuthTextField(
-                label: 'Area (Optional)',
-                controller: areaCtrl,
-                hintText: 'e.g. Clifton',
-              );
-              if (stack) {
-                return Column(
-                  children: [
-                    city,
-                    const SizedBox(height: AppSpacing.lg),
-                    area,
-                  ],
-                );
-              }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: city),
-                  const SizedBox(width: AppSpacing.lg),
-                  Expanded(child: area),
-                ],
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: AppPalette.of(context).borderDefault),
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 9),
-        child: Text(
-          text,
-          style: AppTypography.h4(
-            color: AppPalette.of(context).textInk,
-          ).copyWith(fontSize: 18, height: 24 / 18),
-        ),
-      ),
-    );
-  }
-}
-
 // ─── Payment ────────────────────────────────────────────────────────────────
 
 class _PaymentStep extends StatelessWidget {
@@ -1056,7 +783,6 @@ class _PaymentStep extends StatelessWidget {
 
 class _ReviewStep extends StatelessWidget {
   const _ReviewStep({
-    required this.isGuest,
     required this.payment,
     required this.lines,
     required this.totals,
@@ -1064,12 +790,9 @@ class _ReviewStep extends StatelessWidget {
     required this.onEditDelivery,
     required this.onEditPayment,
     this.address,
-    this.guest,
   });
 
-  final bool isGuest;
   final CheckoutAddress? address;
-  final GuestDeliveryForm? guest;
   final PaymentMethod payment;
   final List<CheckoutReviewLine> lines;
   final CheckoutTotals totals;
@@ -1146,13 +869,8 @@ class _ReviewStep extends StatelessWidget {
                 icon: Icons.local_shipping_outlined,
                 onEdit: onEditDelivery,
                 child: Text(
-                  isGuest
-                      ? '${guest?.fullName ?? ''}\n'
-                            '${guest?.street ?? ''}'
-                            '${(guest?.city ?? '').isEmpty ? '' : ', ${guest!.city}'}'
-                            '\n${guest?.phone ?? ''}'
-                      : '${address?.label ?? ''}\n'
-                            '${address?.fullAddress ?? ''}',
+                  '${address?.label ?? ''}\n'
+                  '${address?.fullAddress ?? ''}',
                   style: AppTypography.bodyRegular(
                     color: AppPalette.of(context).textInk,
                   ).copyWith(fontWeight: FontWeight.w700, height: 1.25),

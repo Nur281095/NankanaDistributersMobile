@@ -36,6 +36,22 @@ void main() {
     expect(find.text('Home product'), findsOneWidget);
   });
 
+  testWidgets('Guest checkout asks to sign in or create an account', (
+    tester,
+  ) async {
+    final cart = await _pumpApp(tester);
+
+    await _addOneItem(tester);
+    await tester.tap(find.text('Checkout'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Proceed to Checkout'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sign in to order'), findsOneWidget);
+    expect(find.text('Create account'), findsOneWidget);
+    expect(cart.quantityFor('home-item'), 1);
+  });
+
   testWidgets('Search can continue shopping or open Cart with a back button', (
     tester,
   ) async {
