@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/app_routes.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/models/user.dart';
+import '../../core/settings/app_settings_controller.dart';
 import '../../core/theme/appearance_controller.dart';
 import '../../core/theme/theme.dart';
 import '../../core/widgets/buttons/app_button.dart';
@@ -144,6 +145,20 @@ class _AuthAccountBody extends ConsumerWidget {
                   },
                 ),
                 Divider(height: 1, color: AppPalette.of(context).borderLight),
+                if (user != null &&
+                    ref.watch(appSettingsProvider)?.phoneVerificationRequired ==
+                        true) ...[
+                  AccountMenuTile(
+                    icon: user.phoneVerified
+                        ? Icons.verified_outlined
+                        : Icons.phonelink_lock_outlined,
+                    label: user.phoneVerified ? 'Verified' : 'Verify phone',
+                    onTap: () => Navigator.of(
+                      context,
+                    ).pushNamed(AppRoutes.phoneVerification),
+                  ),
+                  Divider(height: 1, color: AppPalette.of(context).borderLight),
+                ],
                 AccountMenuTile(
                   icon: Icons.storefront_outlined,
                   label: _shopRowLabel(user),

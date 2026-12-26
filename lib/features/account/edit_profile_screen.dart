@@ -9,6 +9,7 @@ import '../../core/auth/session_controller.dart';
 import '../../core/models/user.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/network/error_presenter.dart';
+import '../../core/settings/app_settings_controller.dart';
 import '../../core/theme/theme.dart';
 import '../../core/widgets/buttons/app_button.dart';
 import '../../core/widgets/feedback/app_toast.dart';
@@ -293,6 +294,13 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                             leadingIcon: Icons.phone_android,
                             requiredMark: true,
                             hasError: _phoneError,
+                            helperText:
+                                ref
+                                        .watch(appSettingsProvider)
+                                        ?.phoneVerificationRequired ==
+                                    true
+                                ? 'A new number must be verified again.'
+                                : null,
                             keyboardType: TextInputType.phone,
                             onChanged: (_) {
                               if (_phoneError) {

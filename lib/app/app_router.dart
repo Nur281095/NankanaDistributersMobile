@@ -34,6 +34,7 @@ import '../features/loyalty/rewards_screen.dart';
 import '../features/notifications/notifications_screen.dart';
 import '../features/notifications/notification_preferences_screen.dart';
 import '../features/orders/order_detail_screen.dart';
+import '../features/phone_verification/phone_verification_screen.dart';
 import '../features/search/search_screen.dart';
 import '../features/shop_verification/shop_verification_screen.dart';
 import 'app_routes.dart';
@@ -241,6 +242,11 @@ Route<dynamic>? onGenerateAppRoute(RouteSettings settings) {
     case AppRoutes.shopVerification:
       return MaterialPageRoute(
         builder: (_) => const ShopVerificationScreen(),
+        settings: settings,
+      );
+    case AppRoutes.phoneVerification:
+      return MaterialPageRoute(
+        builder: (_) => const PhoneVerificationScreen(),
         settings: settings,
       );
     case AppRoutes.rewards:

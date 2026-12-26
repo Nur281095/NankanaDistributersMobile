@@ -15,6 +15,7 @@ class User {
     this.shopVerificationStatus = 'unverified',
     this.accountType = 'shop',
     this.mustChangePassword = false,
+    this.phoneVerified = true,
   });
 
   final int id;
@@ -38,6 +39,9 @@ class User {
   /// Set while the user still has an admin-issued temporary password.
   final bool mustChangePassword;
 
+  /// A missing value means verified, so older servers never prompt.
+  final bool phoneVerified;
+
   bool get isActive => status == 'active';
 
   bool get isCustomer => accountType == 'customer';
@@ -59,6 +63,7 @@ class User {
           json['shop_verification_status'] as String? ?? 'unverified',
       accountType: json['account_type'] as String? ?? 'shop',
       mustChangePassword: json['must_change_password'] == true,
+      phoneVerified: json['phone_verified'] as bool? ?? true,
     );
   }
 
@@ -78,6 +83,7 @@ class User {
       'shop_verification_status': shopVerificationStatus,
       'account_type': accountType,
       'must_change_password': mustChangePassword,
+      'phone_verified': phoneVerified,
     };
   }
 }

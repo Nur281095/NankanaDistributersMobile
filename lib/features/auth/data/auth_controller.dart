@@ -139,7 +139,12 @@ class AuthController {
       photo: photo,
     );
     _applyUser(user);
-    return user;
+    // A new number changes server-side flags such as `phone_verified`.
+    try {
+      return await refreshProfile();
+    } on ApiException {
+      return user; // The update itself succeeded.
+    }
   }
 }
 

@@ -19,6 +19,9 @@ abstract final class ApiEndpoints {
   static String authProfilePhoto(String photo) =>
       '$authProfile/photo/${Uri.encodeComponent(photo)}';
 
+  // ── Phone verification ──────────────────────────────────────────
+  static const String phoneVerification = '/auth/phone-verification';
+
   // ── Shop verification ───────────────────────────────────────────
   static const String shopVerification = '/shop-verification';
 

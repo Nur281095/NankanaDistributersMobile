@@ -118,16 +118,22 @@ void main() {
         InterceptorsWrapper(
           onRequest: (options, handler) {
             expect(options.path, ApiEndpoints.authProfile);
+            final saved = {
+              ..._user,
+              'area': 'railway-road',
+              'shop_name': null,
+            };
             if (options.method == 'GET') {
-              _reply(handler, options, {..._user, 'shop_name': 'Ali & Sons'});
+              // The profile is fetched again after saving.
+              _reply(
+                handler,
+                options,
+                update == null ? {..._user, 'shop_name': 'Ali & Sons'} : saved,
+              );
             } else {
               expect(options.method, 'PATCH');
               update = options.data;
-              _reply(handler, options, {
-                ..._user,
-                'area': 'railway-road',
-                'shop_name': null,
-              });
+              _reply(handler, options, saved);
             }
           },
         ),

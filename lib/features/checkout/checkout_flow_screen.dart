@@ -358,6 +358,8 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
           return;
         }
         unawaited(nav.pushNamed(AppRoutes.shopVerification));
+      case 'phone_verification_required':
+        unawaited(_offerPhoneVerification());
       case 'location_required':
         unawaited(_openDeliveryLocation());
       case 'outside_delivery_zone':
@@ -369,6 +371,42 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
         unawaited(_showOutsideRoute());
       case 'cod_limit_exceeded':
         setState(() => _step = CheckoutStep.payment);
+    }
+  }
+
+  /// The cart and checkout stay as they are, so the order can be retried.
+  Future<void> _offerPhoneVerification() async {
+    try {
+      await ref.read(appSettingsControllerProvider.notifier).load();
+    } on ApiException {
+      // Fall back to the cached settings.
+    }
+    if (!mounted ||
+        ref.read(appSettingsProvider)?.phoneVerificationRequired != true) {
+      return;
+    }
+    final verify = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Verify your phone'),
+        content: const Text(
+          'Verify your phone number on WhatsApp to place this order. Your '
+          'cart is saved.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Later'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Verify phone'),
+          ),
+        ],
+      ),
+    );
+    if (verify == true && mounted) {
+      await Navigator.of(context).pushNamed(AppRoutes.phoneVerification);
     }
   }
 

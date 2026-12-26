@@ -124,20 +124,29 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           ref.read(appSettingsProvider)?.shopVerificationRequired == true &&
           await _offerShopVerification();
       if (!mounted) return;
+      final verifyPhone =
+          !user.phoneVerified &&
+          ref.read(appSettingsProvider)?.phoneVerificationRequired == true;
       final navigator = Navigator.of(context);
       unawaited(
         navigator.pushNamedAndRemoveUntil(AppRoutes.home, (_) => false),
       );
-      if (verifyNow) {
-        unawaited(navigator.pushNamed(AppRoutes.shopVerification));
-      } else if (user.isCustomer) {
-        unawaited(
-          navigator.pushNamed(
+      // One after the other, so the next screen does not start underneath.
+      Future<void> openNextSteps() async {
+        if (verifyPhone) {
+          await navigator.pushNamed(AppRoutes.phoneVerification);
+        }
+        if (verifyNow) {
+          await navigator.pushNamed(AppRoutes.shopVerification);
+        } else if (user.isCustomer) {
+          await navigator.pushNamed(
             AppRoutes.deliveryLocation,
             arguments: {'skippable': true},
-          ),
-        );
+          );
+        }
       }
+
+      unawaited(openNextSteps());
     } on ValidationException catch (error) {
       if (!mounted) return;
       setState(() => _areaError = error.errors['area']?.firstOrNull);
