@@ -2,6 +2,41 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/api_endpoints.dart';
 import '../models/account_models.dart';
 
+/// Delivery-area state of an address's saved pin.
+class AddressLocation {
+  const AddressLocation({
+    required this.areaStatus,
+    this.adminNote,
+    this.locationRevision,
+  });
+
+  /// `inside`, `outside`, `location_missing`, `pending`, `approved` or
+  /// `rejected`.
+  final String areaStatus;
+  final String? adminNote;
+
+  /// Absent on coverage request responses that carry no new revision.
+  final int? locationRevision;
+
+  /// The admin's answer to show, or null when there is no route request.
+  String? get requestLabel => switch (areaStatus) {
+    'pending' => 'Pending',
+    'approved' => 'Approved',
+    'rejected' => 'Not approved',
+    _ => null,
+  };
+
+  static AddressLocation fromData(Object? raw) {
+    final json = raw is Map ? raw : const <String, Object?>{};
+    final note = '${json['admin_note'] ?? ''}'.trim();
+    return AddressLocation(
+      areaStatus: '${json['area_status'] ?? ''}',
+      adminNote: note.isEmpty ? null : note,
+      locationRevision: int.tryParse('${json['location_revision']}'),
+    );
+  }
+}
+
 /// Authenticated address book — `/api/v1/addresses`.
 class AddressApi {
   AddressApi(this._client);
@@ -113,15 +148,15 @@ class AddressApi {
     );
   }
 
-  /// Saves the delivery pin and returns the server's coverage `reason_code`.
-  Future<String?> saveLocation(
+  /// Saves the delivery pin and returns the server's view of it.
+  Future<AddressLocation> saveLocation(
     String id, {
     required double latitude,
     required double longitude,
     required double accuracy,
     required DateTime capturedAt,
   }) async {
-    final response = await _client.put<String?>(
+    final response = await _client.put<AddressLocation>(
       ApiEndpoints.addressLocation(_requireId(id)),
       data: {
         'latitude': latitude,
@@ -129,10 +164,33 @@ class AddressApi {
         if (accuracy > 0) 'gps_accuracy_m': accuracy,
         'captured_at': capturedAt.toUtc().toIso8601String(),
       },
-      fromData: (raw) {
-        final coverage = raw is Map ? raw['coverage'] : null;
-        return coverage is Map ? coverage['reason_code'] as String? : null;
+      fromData: AddressLocation.fromData,
+    );
+    return response.data;
+  }
+
+  Future<AddressLocation> getLocation(String id) async {
+    final response = await _client.get<AddressLocation>(
+      ApiEndpoints.addressLocation(_requireId(id)),
+      fromData: AddressLocation.fromData,
+    );
+    return response.data;
+  }
+
+  /// Asks the admin to add the address's saved pin to the delivery route.
+  Future<AddressLocation> requestCoverage(
+    String id, {
+    required int locationRevision,
+    String? note,
+  }) async {
+    final trimmed = note?.trim() ?? '';
+    final response = await _client.post<AddressLocation>(
+      ApiEndpoints.addressCoverageRequests(_requireId(id)),
+      data: {
+        'location_revision': locationRevision,
+        if (trimmed.isNotEmpty) 'customer_note': trimmed,
       },
+      fromData: AddressLocation.fromData,
     );
     return response.data;
   }

@@ -16,6 +16,7 @@ class AppSettings {
     required this.supportEmail,
     this.customerAreas = const [],
     this.shopVerificationRequired = false,
+    this.deliveryAreaEnforced = false,
   });
 
   final String businessName;
@@ -35,6 +36,7 @@ class AppSettings {
   final String supportEmail;
   final List<({String value, String label})> customerAreas;
   final bool shopVerificationRequired;
+  final bool deliveryAreaEnforced;
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
     return AppSettings(
@@ -59,6 +61,7 @@ class AppSettings {
       supportEmail: json['support_email'] as String? ?? '',
       customerAreas: _parseCustomerAreas(json['customer_areas']),
       shopVerificationRequired: _asBool(json['shop_verification_required']),
+      deliveryAreaEnforced: _asBool(json['delivery_area_enforced']),
     );
   }
 
@@ -78,6 +81,7 @@ class AppSettings {
       'support_whatsapp': supportWhatsapp,
       'support_email': supportEmail,
       'shop_verification_required': shopVerificationRequired,
+      'delivery_area_enforced': deliveryAreaEnforced,
       'customer_areas': [
         for (final area in customerAreas)
           {'value': area.value, 'label': area.label},

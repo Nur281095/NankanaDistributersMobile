@@ -4,13 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_routes.dart';
 import '../../core/network/error_presenter.dart';
+import '../../core/settings/app_settings_controller.dart';
 import '../../core/theme/theme.dart';
 import '../../core/widgets/buttons/app_button.dart';
 import '../../core/widgets/feedback/app_toast.dart';
 import '../../core/widgets/navigation/app_top_bar.dart';
 import '../shop_verification/shop_verification_screen.dart';
+import 'data/address_api.dart';
 import 'data/address_providers.dart';
 import 'models/account_models.dart';
+import 'outside_route.dart';
 
 /// Saves the customer's current GPS position to one of their addresses.
 class DeliveryLocationScreen extends ConsumerStatefulWidget {
@@ -52,6 +55,12 @@ class _DeliveryLocationScreenState
   bool _locating = false;
   bool _saving = false;
 
+  /// Route request state of the selected address.
+  AddressLocation? _status;
+
+  /// Nothing about the delivery area is shown while this is off.
+  bool _areaEnforced = false;
+
   ShopVerificationDevice get _device =>
       ref.read(shopVerificationDeviceProvider);
 
@@ -59,6 +68,19 @@ class _DeliveryLocationScreenState
   void initState() {
     super.initState();
     _load();
+  }
+
+  /// Asks the server again, so a cached value does not decide.
+  Future<bool> _refreshAreaEnforced() async {
+    try {
+      final settings = await ref
+          .read(appSettingsControllerProvider.notifier)
+          .load();
+      return settings.deliveryAreaEnforced;
+    } catch (_) {
+      if (!mounted) return false;
+      return ref.read(appSettingsProvider)?.deliveryAreaEnforced ?? false;
+    }
   }
 
   Future<void> _load() async {
@@ -75,10 +97,34 @@ class _DeliveryLocationScreenState
         _addresses = addresses;
         _addressId = selected?.id;
       });
+      await _loadStatus();
     } catch (error) {
       if (!mounted) return;
       setState(() => _loadError = presentApiError(error));
     }
+  }
+
+  Future<void> _loadStatus() async {
+    final id = _addressId;
+    if (id == null) return;
+    final enforced = await _refreshAreaEnforced();
+    if (!mounted) return;
+    setState(() => _areaEnforced = enforced);
+    if (!enforced) return;
+    try {
+      final status = await ref.read(addressApiProvider).getLocation(id);
+      if (mounted && id == _addressId) setState(() => _status = status);
+    } catch (_) {
+      // Only informative: saving a location still works without it.
+    }
+  }
+
+  void _selectAddress(String? id) {
+    setState(() {
+      _addressId = id;
+      _status = null;
+    });
+    _loadStatus();
   }
 
   Future<void> _addAddress() async {
@@ -140,7 +186,7 @@ class _DeliveryLocationScreenState
 
     setState(() => _saving = true);
     try {
-      final reason = await ref
+      final saved = await ref
           .read(addressApiProvider)
           .saveLocation(
             id,
@@ -150,12 +196,27 @@ class _DeliveryLocationScreenState
             capturedAt: location.capturedAt,
           );
       if (!mounted) return;
-      if (reason == 'outside_zones' || reason == 'coverage_not_ready') {
-        AppToast.warning(
+      final enforced = await _refreshAreaEnforced();
+      if (!mounted) return;
+      if (enforced &&
+          const {'outside', 'pending', 'rejected'}.contains(saved.areaStatus)) {
+        setState(() {
+          _areaEnforced = true;
+          _saving = false;
+          _status = saved;
+        });
+        final choice = await showOutsideRouteDialog(
           context,
-          title: 'Location saved',
-          message: 'This location is outside our delivery area.',
+          api: ref.read(addressApiProvider),
+          addressId: id,
+          location: saved,
         );
+        if (!mounted) return;
+        if (choice == OutsideRouteChoice.changeLocation) {
+          setState(() => _location = null);
+          await _loadStatus();
+          return;
+        }
       } else {
         AppToast.success(context, title: 'Delivery location saved');
       }
@@ -237,9 +298,13 @@ class _DeliveryLocationScreenState
               ),
             ),
         ],
-        onChanged: busy ? null : (id) => setState(() => _addressId = id),
+        onChanged: busy ? null : _selectAddress,
       ),
       const SizedBox(height: AppSpacing.lg),
+      if (_areaEnforced && _status?.requestLabel != null) ...[
+        RouteRequestStatus(_status!),
+        const SizedBox(height: AppSpacing.lg),
+      ],
       if (location != null) ...[
         Text('Location found (accurate to ${location.accuracy.round()} m)'),
         const SizedBox(height: AppSpacing.sm),

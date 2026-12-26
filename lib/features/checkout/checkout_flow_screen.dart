@@ -13,8 +13,10 @@ import '../../core/widgets/buttons/app_button.dart';
 import '../../core/widgets/feedback/app_toast.dart';
 import '../../core/widgets/media/app_image.dart';
 import '../../core/widgets/navigation/app_top_bar.dart';
+import '../account/data/address_api.dart';
 import '../account/data/address_providers.dart';
 import '../account/models/account_models.dart';
+import '../account/outside_route.dart';
 import '../cart/cart_controller.dart';
 import '../cart/models/cart_models.dart';
 import '../loyalty/providers.dart';
@@ -50,6 +52,10 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
   List<CheckoutAddress> _addresses = const [];
   CheckoutSummary? _summary;
   RedeemChoice _redeem = const RedeemChoice.none();
+
+  /// Address the server refused as outside the delivery route.
+  String? _blockedAddressId;
+  bool _checkingRoute = false;
 
   /// Only the newest summary request may update the screen.
   int _summaryRequest = 0;
@@ -174,12 +180,18 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
           _summary = null;
         }
       });
+      if (error is ApiException && error.code == 'outside_delivery_zone') {
+        _recoverFromOrderError(error.code);
+        return false;
+      }
       AppToast.error(
         context,
         title: 'Checkout unavailable',
         message: presentApiError(error),
       );
-      if (error is ApiException && error.code == 'login_required') {
+      if (error is ApiException &&
+          (error.code == 'login_required' ||
+              error.code == 'location_required')) {
         _recoverFromOrderError(error.code);
       }
       if (dropRedeem) {
@@ -191,7 +203,7 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
 
   Future<void> _goNext() async {
     // A second tap can arrive before the button rebuilds as disabled.
-    if (_placing || _loadingSummary) return;
+    if (_placing || _loadingSummary || _checkingRoute) return;
     switch (_step) {
       case CheckoutStep.delivery:
         if (_selectedAddressId.isEmpty) {
@@ -201,6 +213,11 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
             message: 'Add or select a delivery address to continue.',
           );
           return;
+        }
+        if (_selectedAddressId == _blockedAddressId) {
+          await _showOutsideRoute(retry: true);
+          // Still refused unless the route has been added since.
+          if (!mounted || _blockedAddressId != null) return;
         }
         final methods = _availablePayments;
         if (methods.isNotEmpty && !methods.contains(_payment)) {
@@ -311,11 +328,13 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _placing = false);
-      AppToast.error(
-        context,
-        title: 'Order failed',
-        message: presentApiError(error),
-      );
+      if (error is! ApiException || error.code != 'outside_delivery_zone') {
+        AppToast.error(
+          context,
+          title: 'Order failed',
+          message: presentApiError(error),
+        );
+      }
       if (error is! ApiException) return;
       if (_redeemErrors.contains(error.code)) {
         _redeem = const RedeemChoice.none();
@@ -340,19 +359,61 @@ class _CheckoutFlowScreenState extends ConsumerState<CheckoutFlowScreen> {
         }
         unawaited(nav.pushNamed(AppRoutes.shopVerification));
       case 'location_required':
-        unawaited(
-          nav.pushNamed(
-            AppRoutes.deliveryLocation,
-            arguments: {'addressId': _selectedAddressId},
-          ),
-        );
+        unawaited(_openDeliveryLocation());
       case 'outside_delivery_zone':
         setState(() {
           _summary = null;
           _step = CheckoutStep.delivery;
+          _blockedAddressId = _selectedAddressId;
         });
+        unawaited(_showOutsideRoute());
       case 'cod_limit_exceeded':
         setState(() => _step = CheckoutStep.payment);
+    }
+  }
+
+  Future<void> _openDeliveryLocation() async {
+    await Navigator.of(context).pushNamed(
+      AppRoutes.deliveryLocation,
+      arguments: {'addressId': _selectedAddressId},
+    );
+    // The pin may have moved: let the server judge it again.
+    if (mounted) setState(() => _blockedAddressId = null);
+  }
+
+  Future<void> _showOutsideRoute({bool retry = false}) async {
+    if (_checkingRoute) return;
+    _checkingRoute = true;
+    try {
+      final api = ref.read(addressApiProvider);
+      final addressId = _selectedAddressId;
+      AddressLocation? location;
+      try {
+        location = await api.getLocation(addressId);
+      } catch (_) {
+        // The popup still explains; the request sheet fetches again.
+      }
+      if (!mounted) return;
+      final status = location?.areaStatus;
+      if (status == 'location_missing') {
+        await _openDeliveryLocation();
+        return;
+      }
+      if (retry && (status == 'inside' || status == 'approved')) {
+        setState(() => _blockedAddressId = null);
+        return;
+      }
+      final choice = await showOutsideRouteDialog(
+        context,
+        api: api,
+        addressId: addressId,
+        location: location,
+      );
+      if (mounted && choice == OutsideRouteChoice.changeLocation) {
+        await _openDeliveryLocation();
+      }
+    } finally {
+      _checkingRoute = false;
     }
   }
 

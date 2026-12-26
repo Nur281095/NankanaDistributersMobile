@@ -8,7 +8,10 @@ import 'package:nankana_distributers_mobile/core/models/user.dart';
 import 'package:nankana_distributers_mobile/core/network/api_client.dart';
 import 'package:nankana_distributers_mobile/core/network/api_endpoints.dart';
 import 'package:nankana_distributers_mobile/core/network/api_exception.dart';
+import 'package:nankana_distributers_mobile/core/models/app_settings.dart';
 import 'package:nankana_distributers_mobile/core/network/auth_interceptor.dart';
+import 'package:nankana_distributers_mobile/core/network/network_providers.dart';
+import 'package:nankana_distributers_mobile/core/services/settings_api.dart';
 import 'package:nankana_distributers_mobile/features/account/data/address_api.dart';
 import 'package:nankana_distributers_mobile/features/account/data/address_providers.dart';
 import 'package:nankana_distributers_mobile/features/account/delivery_location_screen.dart';
@@ -83,14 +86,15 @@ void main() {
     expect(result.user.isCustomer, isTrue);
   });
 
-  test('saveLocation puts the pin and returns the coverage reason', () async {
+  test('saveLocation puts the pin and returns the area status', () async {
     final capturedAt = DateTime.utc(2026, 1, 2, 3);
     adapter.onPut(
       ApiEndpoints.addressLocation(3),
       (server) => server.reply(200, {
         'success': true,
         'data': {
-          'coverage': {'reason_code': 'outside_zones'},
+          'area_status': 'outside',
+          'location_revision': 2,
         },
       }),
       data: {
@@ -101,7 +105,7 @@ void main() {
       },
     );
 
-    final reason = await AddressApi(client).saveLocation(
+    final saved = await AddressApi(client).saveLocation(
       '3',
       latitude: 31.45,
       longitude: 73.7,
@@ -109,7 +113,8 @@ void main() {
       capturedAt: capturedAt,
     );
 
-    expect(reason, 'outside_zones');
+    expect(saved.areaStatus, 'outside');
+    expect(saved.locationRevision, 2);
   });
 
   for (final (status, code) in [
@@ -197,6 +202,7 @@ Future<void> _pump(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        settingsApiProvider.overrideWithValue(_FakeSettingsApi()),
         addressApiProvider.overrideWithValue(api),
         shopVerificationDeviceProvider.overrideWithValue(device),
       ],
@@ -223,6 +229,10 @@ class _FakeAddressApi extends Fake implements AddressApi {
   String? savedId;
 
   @override
+  Future<AddressLocation> getLocation(String id) async =>
+      const AddressLocation(areaStatus: 'location_missing');
+
+  @override
   Future<List<SavedAddress>> list() async => const [
     SavedAddress(
       id: '3',
@@ -238,7 +248,7 @@ class _FakeAddressApi extends Fake implements AddressApi {
   ];
 
   @override
-  Future<String?> saveLocation(
+  Future<AddressLocation> saveLocation(
     String id, {
     required double latitude,
     required double longitude,
@@ -246,7 +256,7 @@ class _FakeAddressApi extends Fake implements AddressApi {
     required DateTime capturedAt,
   }) async {
     savedId = id;
-    return 'covered';
+    return const AddressLocation(areaStatus: 'inside');
   }
 }
 
@@ -273,4 +283,9 @@ class _FakeDevice extends Fake implements ShopVerificationDevice {
       isMocked: isMocked,
     );
   }
+}
+
+class _FakeSettingsApi extends Fake implements SettingsApi {
+  @override
+  Future<AppSettings> fetch() async => AppSettings.fromJson(const {});
 }

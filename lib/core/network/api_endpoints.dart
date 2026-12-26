@@ -52,6 +52,8 @@ abstract final class ApiEndpoints {
   static const String addresses = '/addresses';
   static String address(int id) => '/addresses/$id';
   static String addressLocation(int id) => '${address(id)}/location';
+  static String addressCoverageRequests(int id) =>
+      '${address(id)}/coverage-requests';
 
   // ── Checkout ────────────────────────────────────────────────────
   static const String checkoutSummary = '/checkout/summary';
