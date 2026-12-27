@@ -33,7 +33,7 @@ class RewardsScreen extends ConsumerWidget {
     final summary = state.value;
 
     final Widget body;
-    if (summary != null && summary.isActive) {
+    if (summary != null && (summary.isActive || summary.needsVerification)) {
       body = RefreshIndicator(
         color: AppPalette.of(context).brandPrimary,
         onRefresh: () => _refresh(ref),
@@ -43,7 +43,15 @@ class RewardsScreen extends ConsumerWidget {
           children: [
             _BalanceSection(summary: summary),
             const SizedBox(height: AppSpacing.xl),
-            const _GiftsSection(),
+            if (summary.isActive)
+              const _GiftsSection()
+            else
+              AppButton(
+                label: 'Verify your shop',
+                icon: Icons.storefront_outlined,
+                onPressed: () =>
+                    Navigator.of(context).pushNamed(AppRoutes.shopVerification),
+              ),
             const SizedBox(height: AppSpacing.xl),
             const _HistorySection(),
           ],
@@ -59,14 +67,6 @@ class RewardsScreen extends ConsumerWidget {
         child: _Retry(
           message: presentApiError(state.error!),
           onRetry: () => ref.invalidate(loyaltySummaryProvider),
-        ),
-      );
-    } else if (summary != null && summary.needsVerification) {
-      body = Center(
-        child: TextButton(
-          onPressed: () =>
-              Navigator.of(context).pushNamed(AppRoutes.shopVerification),
-          child: const Text('Verify your shop to earn points'),
         ),
       );
     } else {
@@ -90,7 +90,8 @@ class _BalanceSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
     final secondary = AppTypography.bodyRegular(color: palette.textSecondary);
-    final gift = summary.nextGift;
+    final active = summary.isActive;
+    final gift = active ? summary.nextGift : null;
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -103,12 +104,14 @@ class _BalanceSection extends StatelessWidget {
               '${summary.balance} points',
               style: AppTypography.h3(color: palette.textInk),
             ),
-            if (summary.rupeesPerPoint > 0)
+            if (active)
+              Text('Redeem at checkout under Use points.', style: secondary),
+            if (active && summary.rupeesPerPoint > 0)
               Text(
                 'Earn 1 point for every Rs ${summary.rupeesPerPoint} of items.',
                 style: secondary,
               ),
-            if (summary.minRedeem > 0)
+            if (active && summary.minRedeem > 0)
               Text(
                 'You can redeem from ${summary.minRedeem} points.',
                 style: secondary,
@@ -228,7 +231,8 @@ class _EntryTile extends StatelessWidget {
         note
       else if (entry.orderNumber != null)
         'Order ${entry.orderNumber}',
-      if (date != null) MaterialLocalizations.of(context).formatMediumDate(date),
+      if (date != null)
+        MaterialLocalizations.of(context).formatMediumDate(date),
     ];
     return ListTile(
       contentPadding: EdgeInsets.zero,
@@ -292,7 +296,11 @@ class _Retry extends StatelessWidget {
         children: [
           Text(message, textAlign: TextAlign.center),
           const SizedBox(height: AppSpacing.md),
-          AppButton(label: 'Try again', icon: Icons.refresh, onPressed: onRetry),
+          AppButton(
+            label: 'Try again',
+            icon: Icons.refresh,
+            onPressed: onRetry,
+          ),
         ],
       ),
     );

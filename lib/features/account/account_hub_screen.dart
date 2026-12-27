@@ -55,6 +55,9 @@ class _AuthAccountBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(sessionControllerProvider).user;
+    final loyalty = ref.watch(loyaltyProvider).value;
+    final showRewards =
+        loyalty != null && (loyalty.isActive || loyalty.needsVerification);
     final profile = user != null
         ? AccountProfile.fromUser(user)
         : const AccountProfile(fullName: 'Your account', phone: '', email: '');
@@ -167,7 +170,7 @@ class _AuthAccountBody extends ConsumerWidget {
                   ).pushNamed(AppRoutes.shopVerification),
                 ),
                 Divider(height: 1, color: AppPalette.of(context).borderLight),
-                if (ref.watch(loyaltyProvider).value?.isActive == true) ...[
+                if (showRewards) ...[
                   AccountMenuTile(
                     icon: Icons.card_giftcard_outlined,
                     label: 'Rewards',
