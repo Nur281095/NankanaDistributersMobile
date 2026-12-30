@@ -1,26 +1,41 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_routes.dart';
 import '../../core/auth/session_controller.dart';
+import '../../core/network/api_exception.dart';
+import '../../core/network/error_presenter.dart';
 import '../../core/theme/theme.dart';
+import '../../core/utils/phone_validation.dart';
 import '../../core/widgets/buttons/app_button.dart';
 import '../../core/widgets/navigation/app_top_bar.dart';
+import '../auth/data/auth_controller.dart';
+import '../auth/widgets/auth_text_field.dart';
 import 'phone_verification_controller.dart';
 
-/// Verifies the account's number by sending a code over WhatsApp.
-class PhoneVerificationScreen extends ConsumerStatefulWidget {
+/// Verifies the account's number: SMS code on Android, WhatsApp on iOS.
+class PhoneVerificationScreen extends ConsumerWidget {
   const PhoneVerificationScreen({super.key});
 
   @override
-  ConsumerState<PhoneVerificationScreen> createState() =>
-      _PhoneVerificationScreenState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ref.watch(phoneVerificationUsesFirebaseProvider)
+        ? const _OtpView()
+        : const _WhatsAppView();
+  }
 }
 
-class _PhoneVerificationScreenState
-    extends ConsumerState<PhoneVerificationScreen>
+class _WhatsAppView extends ConsumerStatefulWidget {
+  const _WhatsAppView();
+
+  @override
+  ConsumerState<_WhatsAppView> createState() => _WhatsAppViewState();
+}
+
+class _WhatsAppViewState extends ConsumerState<_WhatsAppView>
     with WidgetsBindingObserver {
   @override
   void initState() {
@@ -164,6 +179,228 @@ class _PhoneVerificationScreenState
           ],
         ],
       ),
+    );
+  }
+}
+
+class _OtpView extends ConsumerStatefulWidget {
+  const _OtpView();
+
+  @override
+  ConsumerState<_OtpView> createState() => _OtpViewState();
+}
+
+class _OtpViewState extends ConsumerState<_OtpView> {
+  final _code = TextEditingController();
+  bool _leaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || ref.read(sessionControllerProvider).user == null) return;
+      if (ref.read(sessionControllerProvider).user!.phoneVerified) return;
+      unawaited(ref.read(phoneOtpControllerProvider.notifier).start());
+    });
+  }
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _changeNumber() async {
+    final phone = await showDialog<String>(
+      context: context,
+      builder: (_) => const _ChangeNumberDialog(),
+    );
+    if (phone == null || !mounted) return;
+    final otp = ref.read(phoneOtpControllerProvider.notifier);
+    try {
+      await ref.read(authControllerProvider).updateProfile(phone: phone);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(presentApiError(error))));
+      return;
+    }
+    if (!mounted) return;
+    _code.clear();
+    await otp.start();
+  }
+
+  Future<void> _logout() async {
+    setState(() => _leaving = true);
+    // This screen can be replaced while the session is being cleared.
+    final navigator = Navigator.of(context);
+    ref.read(phoneOtpControllerProvider.notifier).reset();
+    try {
+      await ref.read(authControllerProvider).logout();
+    } on ApiException {
+      // The local session is cleared either way.
+    }
+    unawaited(
+      navigator.pushNamedAndRemoveUntil(AppRoutes.welcome, (_) => false),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(phoneOtpControllerProvider);
+    final controller = ref.read(phoneOtpControllerProvider.notifier);
+    final user = ref.watch(sessionControllerProvider).user;
+    final done = user?.phoneVerified == true;
+    final busy = state.verifying || _leaving;
+    final palette = AppPalette.of(context);
+    final message = done || state.verified
+        ? 'Your phone number is verified.'
+        : state.codeSent
+        ? 'Enter the 6-digit code we sent you by SMS.'
+        : state.sending
+        ? 'Sending a code by SMS...'
+        : 'We will send a code to this number by SMS.';
+
+    return Scaffold(
+      backgroundColor: palette.pageBackgroundCool,
+      appBar: const AppBackTopBar(title: 'Verify phone'),
+      body: ListView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        children: [
+          Icon(
+            done ? Icons.verified_outlined : Icons.phone_android,
+            size: 48,
+            color: palette.brandDark,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            user?.phone ?? '',
+            style: AppTypography.h3(color: palette.textInk),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            message,
+            style: AppTypography.bodyRegular(color: palette.textSecondary),
+            textAlign: TextAlign.center,
+          ),
+          if (!done && state.error != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              state.error!,
+              style: AppTypography.bodyRegular(color: palette.danger),
+              textAlign: TextAlign.center,
+            ),
+          ],
+          const SizedBox(height: AppSpacing.xl),
+          if (done)
+            AppButton(
+              label: 'Continue',
+              onPressed: () => Navigator.of(context).maybePop(),
+            )
+          else if (state.verified)
+            AppButton(
+              label: 'Continue',
+              isLoading: state.verifying,
+              onPressed: busy ? null : controller.refreshUser,
+            )
+          else ...[
+            if (state.codeSent) ...[
+              AuthTextField(
+                label: 'SMS code',
+                controller: _code,
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                onChanged: (value) {
+                  final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+                  if (digits != value) _code.text = digits;
+                },
+              ),
+              const SizedBox(height: AppSpacing.md),
+              AppButton(
+                label: 'Verify',
+                isLoading: state.verifying,
+                onPressed: busy ? null : () => controller.submit(_code.text),
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
+            AppButton(
+              label: state.resendIn > 0
+                  ? 'Resend code in ${state.resendIn}s'
+                  : state.codeSent
+                  ? 'Resend code'
+                  : 'Send code',
+              variant: AppButtonVariant.secondary,
+              isLoading: state.sending,
+              onPressed: busy || state.sending || state.resendIn > 0
+                  ? null
+                  : controller.send,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            AppButton(
+              label: 'Change number',
+              variant: AppButtonVariant.secondary,
+              onPressed: busy ? null : _changeNumber,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            AppButton(
+              label: 'Log out',
+              variant: AppButtonVariant.ghost,
+              isLoading: _leaving,
+              onPressed: busy ? null : _logout,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ChangeNumberDialog extends StatefulWidget {
+  const _ChangeNumberDialog();
+
+  @override
+  State<_ChangeNumberDialog> createState() => _ChangeNumberDialogState();
+}
+
+class _ChangeNumberDialogState extends State<_ChangeNumberDialog> {
+  final _phone = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _phone.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final phone = normalizePhone(_phone.text);
+    if (!isValidPakistanPhone(phone)) {
+      setState(() => _error = 'Enter a number like 03001234567.');
+      return;
+    }
+    Navigator.of(context).pop(phone);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Change number'),
+      content: TextField(
+        controller: _phone,
+        autofocus: true,
+        keyboardType: TextInputType.phone,
+        inputFormatters: [LengthLimitingTextInputFormatter(16)],
+        decoration: InputDecoration(hintText: '03XXXXXXXXX', errorText: _error),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(onPressed: _save, child: const Text('Save')),
+      ],
     );
   }
 }

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/auth/session_controller.dart';
+import '../core/settings/app_settings_controller.dart';
 import '../core/widgets/component_library_preview_screen.dart';
 import '../features/auth/forgot_password_screen.dart';
 import '../features/auth/login_screen.dart';
@@ -34,12 +37,69 @@ import '../features/loyalty/rewards_screen.dart';
 import '../features/notifications/notifications_screen.dart';
 import '../features/notifications/notification_preferences_screen.dart';
 import '../features/orders/order_detail_screen.dart';
+import '../features/phone_verification/phone_verification_controller.dart';
 import '../features/phone_verification/phone_verification_screen.dart';
 import '../features/search/search_screen.dart';
 import '../features/shop_verification/shop_verification_screen.dart';
 import 'app_routes.dart';
 
+/// Routes an account with an unverified number may still show.
+const _openRoutes = {
+  AppRoutes.splash,
+  AppRoutes.offline,
+  AppRoutes.welcome,
+  AppRoutes.login,
+  AppRoutes.register,
+  AppRoutes.forgotPassword,
+  AppRoutes.resetPassword,
+  AppRoutes.sessionExpired,
+  AppRoutes.phoneVerification,
+};
+
 Route<dynamic>? onGenerateAppRoute(RouteSettings settings) {
+  final route = _buildRoute(settings);
+  if (_openRoutes.contains(settings.name)) return route;
+  // Keep the result type, or `pushNamed<bool>` would fail.
+  return route is MaterialPageRoute<bool>
+      ? _gated<bool>(route)
+      : _gated<dynamic>(route);
+}
+
+MaterialPageRoute<T> _gated<T>(MaterialPageRoute<T> route) {
+  return MaterialPageRoute<T>(
+    builder: (_) => _PhoneVerificationGate(builder: route.builder),
+    settings: route.settings,
+  );
+}
+
+/// Shows only phone verification while the signed-in account needs it.
+class _PhoneVerificationGate extends ConsumerStatefulWidget {
+  const _PhoneVerificationGate({required this.builder});
+
+  final WidgetBuilder builder;
+
+  @override
+  ConsumerState<_PhoneVerificationGate> createState() =>
+      _PhoneVerificationGateState();
+}
+
+class _PhoneVerificationGateState
+    extends ConsumerState<_PhoneVerificationGate> {
+  bool _blocked = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final user = ref.watch(sessionControllerProvider).user;
+    final required =
+        ref.watch(phoneVerificationUsesFirebaseProvider) &&
+        ref.watch(appSettingsProvider)?.phoneVerificationRequired == true;
+    // Stays blocked while logging out, until the route is removed.
+    if (user != null) _blocked = required && !user.phoneVerified;
+    return _blocked ? const PhoneVerificationScreen() : widget.builder(context);
+  }
+}
+
+MaterialPageRoute<dynamic> _buildRoute(RouteSettings settings) {
   switch (settings.name) {
     case AppRoutes.splash:
       return MaterialPageRoute(

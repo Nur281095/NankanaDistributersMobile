@@ -1,10 +1,20 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/auth/session_controller.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/network/error_presenter.dart';
+import '../../core/utils/phone_validation.dart';
 import '../auth/data/auth_controller.dart';
 import 'data/phone_verification_api.dart';
+
+/// Android verifies by SMS code; iOS keeps the WhatsApp flow.
+final phoneVerificationUsesFirebaseProvider = Provider<bool>((ref) {
+  return !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+});
 
 /// Opens the `wa_url`; returns false when nothing could open it.
 final whatsAppLauncherProvider = Provider<Future<bool> Function(Uri)>((ref) {
@@ -134,3 +144,190 @@ final phoneVerificationControllerProvider =
       PhoneVerificationController,
       PhoneVerificationState
     >(PhoneVerificationController.new);
+
+class PhoneOtpState {
+  const PhoneOtpState({
+    this.sending = false,
+    this.verifying = false,
+    this.codeSent = false,
+    this.verified = false,
+    this.resendIn = 0,
+    this.error,
+  });
+
+  final bool sending;
+  final bool verifying;
+  final bool codeSent;
+
+  /// The server accepted the number.
+  final bool verified;
+
+  /// Seconds left before another SMS may be requested.
+  final int resendIn;
+  final String? error;
+
+  /// [error] is dropped unless passed again.
+  PhoneOtpState copyWith({
+    bool? sending,
+    bool? verifying,
+    bool? codeSent,
+    bool? verified,
+    int? resendIn,
+    String? error,
+  }) {
+    return PhoneOtpState(
+      sending: sending ?? this.sending,
+      verifying: verifying ?? this.verifying,
+      codeSent: codeSent ?? this.codeSent,
+      verified: verified ?? this.verified,
+      resendIn: resendIn ?? this.resendIn,
+      error: error,
+    );
+  }
+}
+
+class PhoneOtpController extends Notifier<PhoneOtpState> {
+  static const _resendSeconds = 60;
+
+  /// Bumped to ignore callbacks of an abandoned SMS request.
+  int _attempt = 0;
+  String? _sentTo;
+  String? _verificationId;
+  int? _resendToken;
+  Timer? _timer;
+
+  @override
+  PhoneOtpState build() {
+    ref.onDispose(() => _timer?.cancel());
+    return const PhoneOtpState();
+  }
+
+  String get _phone =>
+      normalizePhone(ref.read(sessionControllerProvider).user?.phone ?? '');
+
+  /// Sends the first SMS, once per number.
+  Future<void> start() async {
+    if (_sentTo == _phone) return;
+    reset();
+    await send();
+  }
+
+  Future<void> send() async {
+    if (state.sending || state.verifying || state.resendIn > 0) return;
+    final phone = _phone;
+    _sentTo = phone;
+    if (!isValidPakistanPhone(phone)) {
+      state = const PhoneOtpState(
+        error: 'This phone number is not valid. Change it.',
+      );
+      return;
+    }
+    final attempt = ++_attempt;
+    bool current() => ref.mounted && attempt == _attempt;
+    state = state.copyWith(sending: true);
+    await ref
+        .read(phoneOtpServiceProvider)
+        .sendCode(
+          phone: '+92${phone.substring(1)}',
+          resendToken: _resendToken,
+          onCodeSent: (verificationId, resendToken) {
+            if (!current()) return;
+            _verificationId = verificationId;
+            _resendToken = resendToken;
+            state = state.copyWith(
+              sending: false,
+              codeSent: true,
+              resendIn: _resendSeconds,
+            );
+            _countDown();
+          },
+          onAutoVerified: (idToken) {
+            if (current()) unawaited(_verify(idToken));
+          },
+          onFailed: (message) {
+            if (!current()) return;
+            state = state.copyWith(sending: false, error: message);
+          },
+        );
+  }
+
+  Future<void> submit(String code) async {
+    final verificationId = _verificationId;
+    if (verificationId == null) return;
+    if (!RegExp(r'^[0-9]{6}$').hasMatch(code)) {
+      state = state.copyWith(error: 'Enter the 6-digit code.');
+      return;
+    }
+    final otp = ref.read(phoneOtpServiceProvider);
+    await _verify(() => otp.idTokenForCode(verificationId, code));
+  }
+
+  Future<void> _verify(Future<String> Function() idToken) async {
+    if (state.verifying || state.verified) return;
+    final otp = ref.read(phoneOtpServiceProvider);
+    final api = ref.read(phoneVerificationApiProvider);
+    state = state.copyWith(sending: false, verifying: true);
+    try {
+      await api.verifyFirebase(await idToken());
+    } on PhoneOtpException catch (error) {
+      return _fail(error.message);
+    } on ApiException catch (error) {
+      await _signOut(otp);
+      return _fail(presentApiError(error));
+    }
+    if (ref.mounted) {
+      _timer?.cancel();
+      state = state.copyWith(verified: true, resendIn: 0);
+      await refreshUser();
+    }
+    await _signOut(otp);
+  }
+
+  /// Also retries the profile refresh after a verified number.
+  Future<void> refreshUser() async {
+    if (!ref.mounted) return;
+    state = state.copyWith(verifying: true);
+    try {
+      await ref.read(authControllerProvider).refreshProfile();
+      if (ref.mounted) state = state.copyWith(verifying: false);
+    } on ApiException catch (error) {
+      _fail(presentApiError(error));
+    }
+  }
+
+  void _fail(String message) {
+    if (ref.mounted) state = state.copyWith(verifying: false, error: message);
+  }
+
+  Future<void> _signOut(PhoneOtpService otp) async {
+    try {
+      await otp.signOut();
+    } catch (_) {
+      // The Firebase session is never used by the app.
+    }
+  }
+
+  /// Forgets the current code, e.g. on a new number or logout.
+  void reset() {
+    _attempt++;
+    _timer?.cancel();
+    _sentTo = null;
+    _verificationId = null;
+    _resendToken = null;
+    state = const PhoneOtpState();
+  }
+
+  void _countDown() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      final left = state.resendIn - 1;
+      if (left <= 0) timer.cancel();
+      state = state.copyWith(resendIn: left < 0 ? 0 : left, error: state.error);
+    });
+  }
+}
+
+final phoneOtpControllerProvider =
+    NotifierProvider.autoDispose<PhoneOtpController, PhoneOtpState>(
+      PhoneOtpController.new,
+    );

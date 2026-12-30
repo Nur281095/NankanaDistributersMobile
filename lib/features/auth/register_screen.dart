@@ -15,6 +15,7 @@ import '../../core/widgets/buttons/app_button.dart';
 import '../../core/widgets/feedback/app_toast.dart';
 import '../../core/widgets/navigation/app_top_bar.dart';
 import '../account/widgets/customer_area_field.dart';
+import '../phone_verification/phone_verification_controller.dart';
 import 'data/auth_controller.dart';
 import 'widgets/auth_text_field.dart';
 
@@ -124,7 +125,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           ref.read(appSettingsProvider)?.shopVerificationRequired == true &&
           await _offerShopVerification();
       if (!mounted) return;
+      // Android needs no push: the router blocks every screen until verified.
       final verifyPhone =
+          !ref.read(phoneVerificationUsesFirebaseProvider) &&
           !user.phoneVerified &&
           ref.read(appSettingsProvider)?.phoneVerificationRequired == true;
       final navigator = Navigator.of(context);

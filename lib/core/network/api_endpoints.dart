@@ -21,6 +21,7 @@ abstract final class ApiEndpoints {
 
   // ── Phone verification ──────────────────────────────────────────
   static const String phoneVerification = '/auth/phone-verification';
+  static const String phoneVerificationFirebase = '$phoneVerification/firebase';
 
   // ── Shop verification ───────────────────────────────────────────
   static const String shopVerification = '/shop-verification';
