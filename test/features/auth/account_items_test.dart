@@ -88,11 +88,8 @@ void main() {
     );
   });
 
-  for (final (type, shown, hidden) in [
-    ('customer', 'Apply as a shop', 'Shop Verification · Unverified'),
-    ('shop', 'Shop Verification · Unverified', 'Apply as a shop'),
-  ]) {
-    testWidgets('account hub for a $type shows "$shown"', (tester) async {
+  for (final (type, rows) in [('customer', 1), ('shop', 0)]) {
+    testWidgets('account hub for a $type', (tester) async {
       final container = ProviderContainer(
         overrides: [
           tokenStorageProvider.overrideWithValue(MemoryTokenStorage()),
@@ -120,8 +117,8 @@ void main() {
         ),
       );
 
-      expect(find.text(shown), findsOneWidget);
-      expect(find.text(hidden), findsNothing);
+      expect(find.text('Apply as a shop'), findsNWidgets(rows));
+      expect(find.textContaining('Shop Verification'), findsNothing);
     });
   }
 }

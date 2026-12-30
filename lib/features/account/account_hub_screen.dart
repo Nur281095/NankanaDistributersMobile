@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_routes.dart';
 import '../../core/auth/session_controller.dart';
-import '../../core/models/user.dart';
 import '../../core/settings/app_settings_controller.dart';
 import '../../core/theme/appearance_controller.dart';
 import '../../core/theme/theme.dart';
@@ -162,14 +161,16 @@ class _AuthAccountBody extends ConsumerWidget {
                   ),
                   Divider(height: 1, color: AppPalette.of(context).borderLight),
                 ],
-                AccountMenuTile(
-                  icon: Icons.storefront_outlined,
-                  label: _shopRowLabel(user),
-                  onTap: () => Navigator.of(
-                    context,
-                  ).pushNamed(AppRoutes.shopVerification),
-                ),
-                Divider(height: 1, color: AppPalette.of(context).borderLight),
+                if (user?.isCustomer == true) ...[
+                  AccountMenuTile(
+                    icon: Icons.storefront_outlined,
+                    label: _applyRowLabel(user?.shopVerificationStatus),
+                    onTap: () => Navigator.of(
+                      context,
+                    ).pushNamed(AppRoutes.shopVerification),
+                  ),
+                  Divider(height: 1, color: AppPalette.of(context).borderLight),
+                ],
                 if (showRewards) ...[
                   AccountMenuTile(
                     icon: Icons.card_giftcard_outlined,
@@ -265,16 +266,11 @@ class _AuthAccountBody extends ConsumerWidget {
   }
 }
 
-/// Customers apply to become a shop; shops see their verification status.
-String _shopRowLabel(User? user) {
-  final status = user?.shopVerificationStatus;
-  if (user?.isCustomer != true) {
-    return 'Shop Verification · ${_shopStatusLabel(status)}';
-  }
-  return status == null || status == 'unverified'
-      ? 'Apply as a shop'
-      : 'Apply as a shop · ${_shopStatusLabel(status)}';
-}
+/// Customers apply to become a shop.
+String _applyRowLabel(String? status) =>
+    status == null || status == 'unverified'
+    ? 'Apply as a shop'
+    : 'Apply as a shop · ${_shopStatusLabel(status)}';
 
 String _shopStatusLabel(String? status) => switch (status) {
   'pending' => 'Pending',

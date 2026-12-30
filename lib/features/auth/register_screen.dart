@@ -120,11 +120,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         title: 'Account created',
         message: 'Welcome to Al Basit Traders.',
       );
-      final verifyNow =
-          !user.isCustomer &&
-          ref.read(appSettingsProvider)?.shopVerificationRequired == true &&
-          await _offerShopVerification();
-      if (!mounted) return;
+      // An unverified shop is held on shop verification by the router.
       // Android needs no push: the router blocks every screen until verified.
       final verifyPhone =
           !ref.read(phoneVerificationUsesFirebaseProvider) &&
@@ -139,9 +135,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         if (verifyPhone) {
           await navigator.pushNamed(AppRoutes.phoneVerification);
         }
-        if (verifyNow) {
-          await navigator.pushNamed(AppRoutes.shopVerification);
-        } else if (user.isCustomer) {
+        if (user.isCustomer) {
           await navigator.pushNamed(
             AppRoutes.deliveryLocation,
             arguments: {'skippable': true},
@@ -168,30 +162,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
-  }
-
-  Future<bool> _offerShopVerification() async {
-    final verify = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Verify your shop'),
-        content: const Text(
-          'Only verified shops can place orders. You can verify now or later '
-          'from your account.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Later'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Verify now'),
-          ),
-        ],
-      ),
-    );
-    return verify ?? false;
   }
 
   @override

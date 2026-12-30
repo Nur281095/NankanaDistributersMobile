@@ -43,7 +43,7 @@ import '../features/search/search_screen.dart';
 import '../features/shop_verification/shop_verification_screen.dart';
 import 'app_routes.dart';
 
-/// Routes an account with an unverified number may still show.
+/// Routes the phone and shop verification gates never replace.
 const _openRoutes = {
   AppRoutes.splash,
   AppRoutes.offline,
@@ -67,35 +67,66 @@ Route<dynamic>? onGenerateAppRoute(RouteSettings settings) {
 
 MaterialPageRoute<T> _gated<T>(MaterialPageRoute<T> route) {
   return MaterialPageRoute<T>(
-    builder: (_) => _PhoneVerificationGate(builder: route.builder),
+    builder: (_) => _VerificationGate(builder: route.builder),
     settings: route.settings,
   );
 }
 
-/// Shows only phone verification while the signed-in account needs it.
-class _PhoneVerificationGate extends ConsumerStatefulWidget {
-  const _PhoneVerificationGate({required this.builder});
+/// Shows only phone verification, then only shop verification, while the
+/// signed-in account needs it.
+class _VerificationGate extends ConsumerStatefulWidget {
+  const _VerificationGate({required this.builder});
 
   final WidgetBuilder builder;
 
   @override
-  ConsumerState<_PhoneVerificationGate> createState() =>
-      _PhoneVerificationGateState();
+  ConsumerState<_VerificationGate> createState() => _VerificationGateState();
 }
 
-class _PhoneVerificationGateState
-    extends ConsumerState<_PhoneVerificationGate> {
-  bool _blocked = false;
+class _VerificationGateState extends ConsumerState<_VerificationGate> {
+  bool _phoneBlocked = false;
+  bool _shopBlocked = false;
 
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(sessionControllerProvider).user;
-    final required =
+    final settings = ref.watch(appSettingsProvider);
+    final phoneRequired =
         ref.watch(phoneVerificationUsesFirebaseProvider) &&
-        ref.watch(appSettingsProvider)?.phoneVerificationRequired == true;
+        settings?.phoneVerificationRequired == true;
+    final route = ModalRoute.of(context);
+    final wasShopBlocked = _shopBlocked;
     // Stays blocked while logging out, until the route is removed.
-    if (user != null) _blocked = required && !user.phoneVerified;
-    return _blocked ? const PhoneVerificationScreen() : widget.builder(context);
+    if (user != null) {
+      _phoneBlocked = phoneRequired && !user.phoneVerified;
+      // A temporary password is changed first, and an unverified number may
+      // still be corrected.
+      final allowed =
+          (user.mustChangePassword &&
+              route?.settings.name == AppRoutes.changePassword) ||
+          (settings?.phoneVerificationRequired == true &&
+              !user.phoneVerified &&
+              route?.settings.name == AppRoutes.editProfile);
+      _shopBlocked =
+          !allowed &&
+          settings?.shopVerificationRequired == true &&
+          !user.isCustomer &&
+          user.shopVerificationStatus != 'verified';
+    }
+    if (_phoneBlocked) return const PhoneVerificationScreen();
+    if (_shopBlocked) {
+      return const ShopVerificationScreen(key: ValueKey('gate'), gate: true);
+    }
+    // A status push opened on top of the gate is not needed once approved.
+    if (wasShopBlocked &&
+        route != null &&
+        !route.isFirst &&
+        route.settings.name == AppRoutes.shopVerification) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (route.isActive) route.navigator?.removeRoute(route);
+      });
+    }
+    return widget.builder(context);
   }
 }
 

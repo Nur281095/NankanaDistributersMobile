@@ -792,15 +792,16 @@ class _AuthDeliveryBody extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Standard Delivery Estimate',
+                        'Delivery Time',
                         style: AppTypography.bodySemibold(
                           color: AppPalette.of(context).textInk,
                         ),
                       ),
                       const SizedBox(height: AppSpacing.xs),
                       Text(
-                        'Orders placed before 2 PM are typically delivered '
-                        'within 1-2 business days to your selected zone.',
+                        'Orders placed by 5 PM are delivered the same day, '
+                        'within 2-3 hours. Orders placed after 5 PM are '
+                        'delivered the next day.',
                         style: AppTypography.bodyRegular(
                           color: AppPalette.of(context).textSecondary,
                         ),

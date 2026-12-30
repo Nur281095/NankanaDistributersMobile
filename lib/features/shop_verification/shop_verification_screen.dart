@@ -15,6 +15,8 @@ import '../../core/theme/theme.dart';
 import '../../core/widgets/buttons/app_button.dart';
 import '../../core/widgets/navigation/app_top_bar.dart';
 import '../auth/data/auth_controller.dart';
+import '../auth/delete_account_confirmation_sheet.dart';
+import '../auth/logout_confirmation_sheet.dart';
 import '../auth/widgets/auth_text_field.dart';
 import 'data/shop_verification_api.dart';
 
@@ -150,19 +152,24 @@ final shopVerificationDeviceProvider = Provider<ShopVerificationDevice>(
 );
 
 class ShopVerificationScreen extends ConsumerStatefulWidget {
-  const ShopVerificationScreen({super.key});
+  const ShopVerificationScreen({super.key, this.gate = false});
+
+  /// Set while an unverified shop may use nothing else in the app.
+  final bool gate;
 
   @override
   ConsumerState<ShopVerificationScreen> createState() =>
       _ShopVerificationScreenState();
 }
 
-class _ShopVerificationScreenState
-    extends ConsumerState<ShopVerificationScreen> {
+class _ShopVerificationScreenState extends ConsumerState<ShopVerificationScreen>
+    with WidgetsBindingObserver {
   final _shopName = TextEditingController();
 
   ShopVerification? _verification;
   String? _loadError;
+  String? _refreshError;
+  bool _refreshing = false;
 
   ShopPhoto? _photo;
   ShopLocation? _location;
@@ -189,6 +196,7 @@ class _ShopVerificationScreenState
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _shopName.text = ref.read(sessionControllerProvider).user?.shopName ?? '';
     unawaited(_load());
     unawaited(_recoverPhoto());
@@ -196,8 +204,47 @@ class _ShopVerificationScreenState
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _shopName.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Also fires on return from the camera, which `_refresh` ignores.
+    if (widget.gate && state == AppLifecycleState.resumed) {
+      unawaited(_refresh());
+    }
+  }
+
+  /// Picks up a staff decision; refreshing the profile opens the gate.
+  Future<void> _refresh() async {
+    if (_refreshing || _busy) return;
+    if (_verification == null) return _load();
+    setState(() {
+      _refreshing = true;
+      _refreshError = null;
+    });
+    try {
+      final latest = await ref.read(shopVerificationApiProvider).status();
+      if (!mounted || _busy) return;
+      final previous = _verification;
+      if (latest.status != previous?.status ||
+          latest.reason != previous?.reason) {
+        if (previous?.status == 'pending') {
+          _photo = null;
+          _location = null;
+          _uploadFailed = false;
+        }
+        _apply(latest);
+      }
+      await _refreshProfile();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _refreshError = presentApiError(error));
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
   }
 
   Future<void> _load() async {
@@ -385,36 +432,70 @@ class _ShopVerificationScreenState
     final palette = AppPalette.of(context);
     final verification = _verification;
 
+    if (widget.gate) {
+      // A push refreshes the profile; fetch the reason that goes with it.
+      ref.listen(
+        sessionControllerProvider.select((s) => s.user?.shopVerificationStatus),
+        (_, status) {
+          if (status != null && status != _verification?.status) {
+            unawaited(_refresh());
+          }
+        },
+      );
+    }
+
     final Widget body;
     if (verification != null) {
       body = ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
-        children: switch (verification.status) {
-          'pending' => [
-            _StatusCard(
-              icon: Icons.hourglass_top,
-              color: palette.brandPrimary,
-              title: 'Verification pending',
-              message: _isCustomer
-                  ? 'We are reviewing your shop. You stay a customer until it '
-                        'is approved.'
-                  : 'We are reviewing your shop. You will be notified.',
-              shopName: verification.shopName,
+        children: [
+          if (widget.gate) ...[
+            Text(
+              'Verify your shop to use the app',
+              style: AppTypography.h3(color: palette.textInk),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+          ],
+          ...switch (verification.status) {
+            'pending' => [
+              _StatusCard(
+                icon: Icons.hourglass_top,
+                color: palette.brandPrimary,
+                title: widget.gate ? 'Under review' : 'Verification pending',
+                message: _isCustomer
+                    ? 'We are reviewing your shop. You stay a customer until it '
+                          'is approved.'
+                    : 'We are reviewing your shop. You will be notified.',
+                shopName: verification.shopName,
+              ),
+            ],
+            'verified' => [
+              _StatusCard(
+                icon: Icons.verified_outlined,
+                color: palette.brandPrimary,
+                title: 'Shop verified',
+                message:
+                    'Your shop is approved. To change its location, contact '
+                    'support.',
+                shopName: verification.shopName,
+              ),
+            ],
+            _ => _form(verification),
+          },
+          if (widget.gate &&
+              (verification.status == 'pending' ||
+                  verification.status == 'verified')) ...[
+            const SizedBox(height: AppSpacing.lg),
+            ..._problem(_refreshError, ShopDeviceFix.none),
+            AppButton(
+              label: 'Refresh',
+              icon: Icons.refresh,
+              isLoading: _refreshing,
+              onPressed: _refreshing ? null : _refresh,
             ),
           ],
-          'verified' => [
-            _StatusCard(
-              icon: Icons.verified_outlined,
-              color: palette.brandPrimary,
-              title: 'Shop verified',
-              message:
-                  'Your shop is approved. To change its location, contact '
-                  'support.',
-              shopName: verification.shopName,
-            ),
-          ],
-          _ => _form(verification),
-        },
+        ],
       );
     } else if (_loadError != null) {
       body = Center(
@@ -438,10 +519,35 @@ class _ShopVerificationScreenState
 
     return Scaffold(
       backgroundColor: palette.pageBackgroundCool,
-      appBar: AppBackTopBar(
-        title: _isCustomer ? 'Apply as a shop' : 'Shop Verification',
-      ),
+      appBar: widget.gate
+          ? AppBar(
+              automaticallyImplyLeading: false,
+              title: const Text('Shop Verification'),
+            )
+          : AppBackTopBar(
+              title: _isCustomer ? 'Apply as a shop' : 'Shop Verification',
+            ),
       body: SafeArea(top: false, child: body),
+      bottomNavigationBar: widget.gate
+          ? SafeArea(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  TextButton(
+                    onPressed: () => showLogoutConfirmation(context),
+                    child: const Text('Log out'),
+                  ),
+                  TextButton(
+                    onPressed: () => showDeleteAccountConfirmation(context),
+                    child: Text(
+                      'Delete account',
+                      style: TextStyle(color: palette.danger),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : null,
     );
   }
 
